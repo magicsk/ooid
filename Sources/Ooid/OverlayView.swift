@@ -834,7 +834,7 @@ final class OptionsPanel: NSView {
         ])
 
         // ---- Colour section ----
-        colorTitle.attributedStringValue = NSAttributedString(string: "COLOUR", attributes: [
+        colorTitle.attributedStringValue = NSAttributedString(string: "COLOR", attributes: [
             .font: OverlayView.monoFont(size: 11, weight: .medium),
             .foregroundColor: OverlayView.fg,
             .kern: 0.18 * 11,

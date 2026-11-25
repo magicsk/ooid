@@ -78,7 +78,7 @@ enum ShaderCatalog {
             sub: "Raymarched volumetric gas",
             title: "Volumetric aurora smoke",
             emWord: "smoke",
-            desc: "Charged particles drift through a magnetic field. Your cursor is a warm thermal — convection stirs the plume and pulls colour along the field lines.",
+            desc: "Charged particles drift through a magnetic field. Your cursor is a warm thermal — convection stirs the plume and pulls color along the field lines.",
             params: [("material", "ionised gas"), ("light", "emissive"), ("density", "0.42")],
             renderScale: 0.2
         ),
@@ -89,7 +89,7 @@ enum ShaderCatalog {
             sub: "Thin-film interference",
             title: "Iridescent soap film",
             emWord: "soap film",
-            desc: "A nanometre-thin membrane stretched across the screen. The cursor pinches it — thickness shifts, and so does the wavelength of constructive interference.",
+            desc: "A nanometer-thin membrane stretched across the screen. The cursor pinches it — thickness shifts, and so does the wavelength of constructive interference.",
             params: [("material", "thin film"), ("light", "broadband"), ("thickness", "120–540nm")]
         ),
         ShaderEntry(
@@ -107,11 +107,11 @@ enum ShaderCatalog {
             fragmentFunction: "fs5_silk",
             shortLabel: "Plasma silk",
             num: "SURFACE 05",
-            sub: "Anisotropic fibre scattering",
+            sub: "Anisotropic fiber scattering",
             title: "Plasma silk",
             emWord: "silk",
             desc: "Woven silk threads with anisotropic highlights, lit by a hovering point of plasma. Strands catch light perpendicular to their weave.",
-            params: [("material", "spider silk"), ("light", "plasma arc"), ("fibres", "2400/mm")],
+            params: [("material", "spider silk"), ("light", "plasma arc"), ("fibers", "2400/mm")],
             renderScale: 0.96
         ),
         ShaderEntry(
@@ -154,7 +154,7 @@ enum ShaderCatalog {
             sub: "Stepped crystal oxidation",
             title: "Bismuth hopper",
             emWord: "hopper",
-            desc: "A bismuth hopper crystal growing in real time. Its terraced staircases catch iridescent oxide colour. The cursor is heat — it dissolves and reforms structure.",
+            desc: "A bismuth hopper crystal growing in real time. Its terraced staircases catch iridescent oxide color. The cursor is heat — it dissolves and reforms structure.",
             params: [("material", "Bi₂O₃ skin"), ("light", "warm ambient"), ("steps", "8 tiers")],
             renderScale: 0.55
         ),
@@ -173,8 +173,8 @@ enum ShaderCatalog {
             fragmentFunction: "fs11_drift",
             shortLabel: "Drift",
             num: "SURFACE 11",
-            sub: "Flow-field colour drift",
-            title: "Colour drift",
+            sub: "Flow-field color drift",
+            title: "Color drift",
             emWord: "drift",
             desc: "Seven layers of pastel ribbons meander through a noise-warped flow field. Your cursor bends the current — the ribbons curl toward it before drifting past and recomposing.",
             params: [("material", "flow field"), ("light", "pastel emissive"), ("layers", "7")],
@@ -336,7 +336,7 @@ enum ShaderCatalog {
                             shadow: SIMD4<Float>(0.46, 0.24, 1.00, 1),
                             mid:    SIMD4<Float>(1.00, 0.24, 0.66, 1),
                             hot:    SIMD4<Float>(0.10, 0.84, 1.00, 1)),
-                ColorPreset(name: "Harbour",
+                ColorPreset(name: "Harbor",
                             shadow: SIMD4<Float>(0.08, 0.52, 0.60, 1),
                             mid:    SIMD4<Float>(1.00, 0.84, 0.56, 1),
                             hot:    SIMD4<Float>(0.16, 0.92, 0.56, 1)),
