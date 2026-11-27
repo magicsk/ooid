@@ -108,7 +108,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
         timeoutRow.alignment = .leading
         timeoutRow.spacing = 4
 
-        let note = NSTextField(labelWithString: "Won't start while another app is keeping the display awake (video playback, presentations).")
+        let note = NSTextField(wrappingLabelWithString: "Won't start while another app is keeping the display awake (video playback, presentations).")
         note.font = NSFont.systemFont(ofSize: 11)
         note.textColor = .tertiaryLabelColor
         note.maximumNumberOfLines = 2
@@ -143,7 +143,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
         showInMenuBarCheckbox.target = self
         showInMenuBarCheckbox.action = #selector(showInMenuBarChanged(_:))
 
-        let menuBarNote = NSTextField(labelWithString: "When enabled, closing the window hides the dock icon instead of quitting — the app stays running and accessible from the menu bar.")
+        let menuBarNote = NSTextField(wrappingLabelWithString: "When enabled, closing the window hides the dock icon instead of quitting — the app stays running and accessible from the menu bar.")
         menuBarNote.font = NSFont.systemFont(ofSize: 11)
         menuBarNote.textColor = .tertiaryLabelColor
         menuBarNote.maximumNumberOfLines = 3
@@ -168,7 +168,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
         frameRateRow.spacing = 10
         frameRateRow.alignment = .firstBaseline
 
-        let frameRateNote = NSTextField(labelWithString: "Higher rates look smoother but use more GPU.")
+        let frameRateNote = NSTextField(wrappingLabelWithString: "Higher rates look smoother but use more GPU.")
         frameRateNote.font = NSFont.systemFont(ofSize: 11)
         frameRateNote.textColor = .tertiaryLabelColor
         frameRateNote.maximumNumberOfLines = 2
@@ -189,7 +189,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
         resolutionRow.spacing = 10
         resolutionRow.alignment = .firstBaseline
 
-        let resolutionNote = NSTextField(labelWithString: "Sharper looks better but uses more GPU. High draws most shaders at your display's resolution; Display draws every one at it, including the heaviest. - and = step through these while Ooid is in front.")
+        let resolutionNote = NSTextField(wrappingLabelWithString: "Sharper looks better but uses more GPU. High draws most shaders at your display's resolution; Display draws every one at it, including the heaviest. - and = step through these while Ooid is in front.")
         resolutionNote.font = NSFont.systemFont(ofSize: 11)
         resolutionNote.textColor = .tertiaryLabelColor
         resolutionNote.maximumNumberOfLines = 3
@@ -199,7 +199,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
         idleThrottleCheckbox.target = self
         idleThrottleCheckbox.action = #selector(idleThrottleChanged(_:))
 
-        let idleThrottleNote = NSTextField(labelWithString: "Saves GPU when the shader is animating on its own. Turn off for perfectly steady motion at the chosen frame rate.")
+        let idleThrottleNote = NSTextField(wrappingLabelWithString: "Saves GPU when the shader is animating on its own. Turn off for perfectly steady motion at the chosen frame rate.")
         idleThrottleNote.font = NSFont.systemFont(ofSize: 11)
         idleThrottleNote.textColor = .tertiaryLabelColor
         idleThrottleNote.maximumNumberOfLines = 3
