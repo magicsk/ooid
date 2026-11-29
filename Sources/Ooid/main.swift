@@ -52,6 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         static let idleThrottleEnabled    = "idleThrottleEnabled"
         static let useSystemSaver         = "useSystemSaver"
         static let saverSwapUntil         = "saverSwapUntil"
+        static let saverSwapToSystem      = "saverSwapToSystem"
+        static let saverScheduleEnabled   = "saverScheduleEnabled"
+        static let saverScheduleStart     = "saverScheduleStart"
+        static let saverScheduleEnd       = "saverScheduleEnd"
         static let shaderOptions          = "shaderOptions"
         static let shaderColors           = "shaderColors"
         static let shader                 = "shader"
@@ -141,8 +145,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         set { UserDefaults.standard.set(newValue, forKey: Defaults.idleThrottleEnabled) }
     }
     // Which screensaver the idle timer and hot corner start: Ooid's or the
-    // macOS one. `useSystemSaver` is the lasting choice; `saverSwapUntil`
-    // flips it until that date. Both persist, so a timed swap survives a
+    // macOS one. `useSystemSaver` is the lasting choice, the schedule (when
+    // on) replaces it with a daily macOS window, and a timed swap overrides
+    // both until `saverSwapUntil`. All of it persists, so a swap survives a
     // restart and lapses by itself — no timer needed.
     private var useSystemSaver: Bool {
         get { UserDefaults.standard.bool(forKey: Defaults.useSystemSaver) }
@@ -152,13 +157,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         get { UserDefaults.standard.object(forKey: Defaults.saverSwapUntil) as? Date }
         set { UserDefaults.standard.set(newValue, forKey: Defaults.saverSwapUntil) }
     }
+    // The swap's target, so a swap that runs past a schedule boundary stays
+    // put. Swaps saved before this key existed always flipped the lasting choice.
+    private var saverSwapToSystem: Bool {
+        get { UserDefaults.standard.object(forKey: Defaults.saverSwapToSystem) as? Bool ?? !useSystemSaver }
+        set { UserDefaults.standard.set(newValue, forKey: Defaults.saverSwapToSystem) }
+    }
+    private var saverScheduleEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: Defaults.saverScheduleEnabled) }
+        set { UserDefaults.standard.set(newValue, forKey: Defaults.saverScheduleEnabled) }
+    }
+    private var saverSchedule: SaverSchedule {
+        get {
+            let d = UserDefaults.standard
+            return SaverSchedule(start: d.object(forKey: Defaults.saverScheduleStart) as? Int ?? SaverSchedule.default.start,
+                                 end: d.object(forKey: Defaults.saverScheduleEnd) as? Int ?? SaverSchedule.default.end)
+        }
+        set {
+            UserDefaults.standard.set(newValue.start, forKey: Defaults.saverScheduleStart)
+            UserDefaults.standard.set(newValue.end, forKey: Defaults.saverScheduleEnd)
+        }
+    }
+    // What the schedule or the lasting choice picks at `date`, ignoring a swap.
+    private func plannedSystemSaver(at date: Date) -> Bool {
+        saverScheduleEnabled ? saverSchedule.contains(date) : useSystemSaver
+    }
+    private var activeSwapEnd: Date? { saverSwapUntil.flatMap { $0 > Date() ? $0 : nil } }
     private var systemSaverActive: Bool {
-        useSystemSaver != ((saverSwapUntil ?? .distantPast) > Date())
+        activeSwapEnd != nil ? saverSwapToSystem : plannedSystemSaver(at: Date())
+    }
+    // When the active screensaver next changes: the swap's end, unless the
+    // schedule picks the same one then, else the next schedule boundary.
+    private func nextSaverChange() -> Date? {
+        func boundary(after d: Date) -> Date? { saverScheduleEnabled ? saverSchedule.nextBoundary(after: d) : nil }
+        guard let end = activeSwapEnd else { return boundary(after: Date()) }
+        return plannedSystemSaver(at: end) == saverSwapToSystem ? boundary(after: end) : end
+    }
+    // 0 = Ooid, 1 = macOS, 2 = on the schedule; how Settings and the menu pick.
+    private var saverChoice: Int { saverScheduleEnabled ? 2 : (useSystemSaver ? 1 : 0) }
+    private func setSaverChoice(_ choice: Int) {
+        if choice < 2 { useSystemSaver = choice == 1 }
+        saverScheduleEnabled = choice == 2
+        saverSwapUntil = nil
+        settingsController.showSaverChoice(choice)
     }
     private static let swapHours = [1, 2, 4, 8]
+    private static let systemSaverEngine = URL(fileURLWithPath: "/System/Library/CoreServices/ScreenSaverEngine.app")
     // The macOS screensaver doesn't change `mode`, so the idle check needs
     // its own once-per-idle-stretch latch.
     private var idleFired = false
+    // The last seen systemSaverActive, so a hand-over fires only on the flip.
+    private var lastSystemSaverActive = false
     private var idleCheckTimer: Timer?
     // Hot-corner dwell tracking. `hotCornerEnteredAt` timestamps when the
     // cursor first entered the active corner; after `hotCornerDwell` seconds
@@ -171,6 +220,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        // Opened as a login item: the launch event says so, and only while
+        // it's being handled, so read it first.
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let launchedAtLogin = event?.eventID == kAEOpenApplication
+            && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+
         // Prefer the default system GPU — on Apple silicon this is the unified integrated GPU
         // which has near-zero copy cost for uniforms. On discrete Macs it's the best available.
         guard let device = MTLCreateSystemDefaultDevice() else {
@@ -296,6 +351,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.idleThrottleEnabled = enabled
             self.metalView.setIdleThrottleEnabled(enabled)
         }
+        settingsController.onSaverChoiceChanged = { [weak self] choice in self?.setSaverChoice(choice) }
+        settingsController.onScheduleChanged = { [weak self] schedule in self?.saverSchedule = schedule }
         renderer.onShaderChange = { [weak self] idx in
             guard let self = self else { return }
             UserDefaults.standard.set(ShaderCatalog.entries[idx].fragmentFunction, forKey: Defaults.shader)
@@ -318,8 +375,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.contentView = content
         window.delegate = self
         window.makeFirstResponder(metalView)
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        // At login, start quietly: no window, just the menu bar icon (or the
+        // Dock icon without it), with the idle timer and hot corner live.
+        if launchedAtLogin {
+            if showInMenuBar { NSApp.setActivationPolicy(.accessory) }
+        } else {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
 
         // Restore persisted settings.
         if UserDefaults.standard.object(forKey: Defaults.mouseEffectsEnabled) != nil {
@@ -478,7 +541,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if shouldRehideOnModeExit {
             shouldRehideOnModeExit = false
             window.orderOut(nil)
-            NSApp.setActivationPolicy(.accessory)
+            // Without the menu bar icon the Dock icon is the only way back in.
+            if showInMenuBar { NSApp.setActivationPolicy(.accessory) }
         } else {
             window.makeKeyAndOrderFront(nil)
         }
@@ -490,12 +554,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // still cheap: two IOKit/NSEvent lookups and a bit of math.
     private func startIdleMonitor() {
         idleCheckTimer?.invalidate()
+        lastSystemSaverActive = systemSaverActive
         let timer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in
+            self?.checkSaverHandOver()
             self?.checkIdle()
             self?.checkHotCorner()
         }
         RunLoop.main.add(timer, forMode: .common)
         idleCheckTimer = timer
+    }
+    // When the macOS screensaver takes over (the schedule's window opens, or
+    // a swap ends) while Ooid's is on screen, hand over to it. Only on the
+    // flip, so starting Ooid's by hand inside the macOS window still works.
+    private func checkSaverHandOver() {
+        let system = systemSaverActive
+        defer { lastSystemSaverActive = system }
+        guard system, !lastSystemSaverActive, mode == .screensaver else { return }
+        NSWorkspace.shared.openApplication(at: Self.systemSaverEngine,
+                                           configuration: NSWorkspace.OpenConfiguration()) { [weak self] app, _ in
+            // Fade Ooid's out only once the macOS one runs, so there's no
+            // gap showing the desktop. If it can't start, Ooid's carries on.
+            guard app != nil else { return }
+            DispatchQueue.main.async { self?.exitScreensaverMode() }
+        }
     }
     private func checkIdle() {
         guard autoScreensaverEnabled, mode != .screensaver else { return }
@@ -516,7 +597,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @discardableResult
     private func startAutoScreensaver() -> Bool {
         if systemSaverActive {
-            return NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Library/CoreServices/ScreenSaverEngine.app"))
+            return NSWorkspace.shared.open(Self.systemSaverEngine)
         }
         // Ooid's own screensaver can't run from wallpaper mode (same window).
         guard mode == .normal else { return false }
@@ -538,7 +619,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func checkHotCorner() {
         guard hotCorner != .none, mode != .screensaver else {
             hotCornerEnteredAt = nil
-            hotCornerArmed = true
+            // Disarmed while Ooid's screensaver is up, so after it ends the
+            // cursor has to leave the corner first: a key press that ended it
+            // with the cursor still parked there mustn't start it again.
+            // (Picking a corner in Settings or leaving it re-arms.)
+            hotCornerArmed = false
             return
         }
         let mouse = NSEvent.mouseLocation
@@ -607,7 +692,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             hotCorner: hotCorner.rawValue,
             frameRate: maxFrameRate,
             idleThrottle: idleThrottleEnabled,
-            resolution: resolution)
+            resolution: resolution,
+            saverChoice: saverChoice,
+            schedule: saverSchedule)
     }
     @objc private func openSettingsAction(_ sender: Any?) { openSettings() }
     @objc private func checkForUpdatesAction(_ sender: Any?) { updater?.checkForUpdates(sender) }
@@ -693,13 +780,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return img
     }
 
-    // "Screensaver" submenu: pick Ooid or macOS for good, or swap to the
-    // other one for a few hours. Titles and checkmarks are filled in by
-    // validateMenuItem each time the menu opens.
+    // "Screensaver" submenu: pick Ooid or macOS for good, follow the
+    // schedule, or swap to the other one for a few hours. Titles and
+    // checkmarks are filled in by validateMenuItem each time the menu opens.
     private func makeSaverChoiceItem() -> NSMenuItem {
         let menu = NSMenu()
-        menu.addItem(itemTitle: "Ooid", selector: #selector(useOoidSaverAction(_:)))
-        menu.addItem(itemTitle: "macOS", selector: #selector(useSystemSaverAction(_:)))
+        menu.addItem(itemTitle: "Ooid", selector: #selector(saverChoiceAction(_:))).tag = 0
+        menu.addItem(itemTitle: "macOS", selector: #selector(saverChoiceAction(_:))).tag = 1
+        menu.addItem(.separator())
+        menu.addItem(itemTitle: "On Schedule", selector: #selector(saverChoiceAction(_:))).tag = 2
         menu.addItem(.separator())
         for h in Self.swapHours {
             menu.addItem(itemTitle: "", selector: #selector(swapSaverAction(_:))).tag = h
@@ -709,15 +798,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         item.submenu = menu
         return item
     }
-    @objc private func useOoidSaverAction(_ sender: Any?) {
-        useSystemSaver = false
-        saverSwapUntil = nil
-    }
-    @objc private func useSystemSaverAction(_ sender: Any?) {
-        useSystemSaver = true
-        saverSwapUntil = nil
-    }
+    @objc private func saverChoiceAction(_ sender: NSMenuItem) { setSaverChoice(sender.tag) }
     @objc private func swapSaverAction(_ sender: NSMenuItem) {
+        saverSwapToSystem = !plannedSystemSaver(at: Date())
         saverSwapUntil = Date().addingTimeInterval(Double(sender.tag) * 3600)
     }
 
@@ -755,9 +838,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return true
     }
 
-    // Don't auto-quit on close when running as a menu-bar utility.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        return !showInMenuBar
+    // Clicking the Dock icon, or opening Ooid again from Finder or Spotlight,
+    // brings back a window that was hidden (closed in menu bar mode, or never
+    // shown after a quiet start at login).
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard !window.isVisible, !window.isMiniaturized else { return true }
+        bringWindowToFrontIfHidden()
+        return false
+    }
+
+    // Closing the main window quits, unless the menu bar icon keeps Ooid
+    // running (windowShouldClose hides it instead, so this isn't reached).
+    // Tied to the main window, not the last window: after a quiet start at
+    // login it was never shown, and closing Settings or an update alert must
+    // not quit Ooid.
+    func windowWillClose(_ notification: Notification) {
+        NSApp.terminate(nil)
     }
 
     private func installMenu() {
@@ -793,18 +889,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        let system = systemSaverActive
-        let swapEnd = saverSwapUntil.flatMap { $0 > Date() ? $0 : nil }
-        let until = swapEnd.map { " until " + $0.formatted(date: .omitted, time: .shortened) } ?? ""
         switch item.action {
-        case #selector(useOoidSaverAction(_:)):
-            item.state = system ? .off : .on
-            item.title = "Ooid" + (system ? "" : until)
-        case #selector(useSystemSaverAction(_:)):
-            item.state = system ? .on : .off
-            item.title = "macOS" + (system ? until : "")
+        case #selector(saverChoiceAction(_:)) where item.tag == 2:
+            item.state = saverScheduleEnabled ? .on : .off
+            item.title = "On Schedule (\(saverSchedule.summary))"
+        case #selector(saverChoiceAction(_:)):
+            // Ooid or macOS: checked when it's the one that starts right now,
+            // with the time that next changes.
+            let current = (systemSaverActive ? 1 : 0) == item.tag
+            let until = nextSaverChange().map { " until " + $0.formatted(date: .omitted, time: .shortened) } ?? ""
+            item.state = current ? .on : .off
+            item.title = (item.tag == 1 ? "macOS" : "Ooid") + (current ? until : "")
         case #selector(swapSaverAction(_:)):
-            item.title = "\(useSystemSaver ? "Ooid" : "macOS") for \(item.tag) Hour\(item.tag == 1 ? "" : "s")"
+            let other = plannedSystemSaver(at: Date()) ? "Ooid" : "macOS"
+            item.title = "\(other) for \(item.tag) Hour\(item.tag == 1 ? "" : "s")"
         default: break
         }
         return true

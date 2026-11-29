@@ -115,6 +115,9 @@ final class MetalContentView: MTKView {
         NotificationCenter.default.addObserver(
             self, selector: #selector(windowDeminiaturized),
             name: NSWindow.didDeminiaturizeNotification, object: window)
+        // Start from the window's current state: a window that's never shown
+        // (a quiet start at login) never posts an occlusion change.
+        windowOcclusionChanged()
     }
 
     @objc private func windowOcclusionChanged() {
@@ -327,6 +330,16 @@ final class MetalContentView: MTKView {
     private func screensaverTick() {
         guard isScreensaverMode && autoPilotActive else { return }
         let now = CACurrentMediaTime()
+        // Any real input anywhere ends it, after the grace period, even when
+        // Ooid isn't the active app: macOS may refuse to activate it (after a
+        // quiet start at login, say), and then the key and mouse handlers here
+        // never see the event.
+        let sinceGrace = now - screensaverEnteredAt - screensaverGrace
+        if sinceGrace > 0, CGEventSource.secondsSinceLastEventType(
+            .combinedSessionState, eventType: CGEventType(rawValue: ~0)!) < sinceGrace {
+            onRequestScreensaverExit?()
+            return
+        }
         let pos = autoPilotPosition(at: now - autoPilotStartedAt)
         renderer.updateMouseNormalized(pos)
 

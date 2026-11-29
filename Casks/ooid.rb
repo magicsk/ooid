@@ -19,5 +19,6 @@ cask "ooid" do
     "~/Library/Caches/com.magicsk.Ooid",
     "~/Library/HTTPStorages/com.magicsk.Ooid",
     "~/Library/Preferences/com.magicsk.Ooid.plist",
+    "~/Library/Screen Savers/Ooid Black.saver",
   ]
 end

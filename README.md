@@ -43,13 +43,18 @@ lifts off, a supernova goes off.
   behind your desktop icons as a live wallpaper, or let it take over when you step away.
 - **Works as your screensaver.** It starts from a hot corner or after an idle timeout,
   and the timeout waits while a video or presentation is keeping the display awake.
-  Want the macOS screensaver back for a while? Switch to it for good, or for 1 to 8 hours.
+  Want the macOS screensaver back for a while? Switch to it for good, for 1 to 8 hours,
+  or on a daily schedule, such as every night from 22:00 to 07:00.
+- **Ooid Black included.** A plain black macOS screensaver that uses no GPU, for the
+  hours the macOS screensaver runs. Ooid installs it for you.
 - **Make it yours.** Seven scenes have sliders and color presets, and you can pick your
   own colors too. Ooid remembers your changes and the last scene you picked.
 - **Light on the battery.** 30 fps by default, 15 fps while nothing is moving, fully
   paused when the window is hidden, and a resolution setting from Battery saver to native.
 - **Menu bar mode.** An optional menu bar icon starts the screensaver, toggles wallpaper
   mode and opens the window. Closing the window then keeps Ooid running without a Dock icon.
+- **Open at login.** Ooid starts quietly when you log in, with no window, so the
+  screensaver is always ready.
 - **Native and signed.** Swift and Metal with no web view. Signed with a Developer ID,
   notarized by Apple, and it updates itself.
 
@@ -152,8 +157,31 @@ The timeout waits while a video or a presentation is keeping your display awake.
 can also set a hot corner that starts it right away.
 
 **Ooid or the macOS screensaver?** The **Screensaver** submenu, in the Ooid menu and
-in the menu bar icon, chooses which one the idle timer and hot corner start. You can
-also swap to the other one for 1, 2, 4 or 8 hours, and it switches back by itself.
+in the menu bar icon, chooses which one the idle timer and hot corner start: **Ooid**,
+**macOS**, or **On Schedule**. You can also swap to the other one for 1, 2, 4 or 8
+hours, and it switches back by itself. The checkmark shows which one would start right
+now, and until when.
+
+macOS has its own **Start Screen Saver when inactive** timer in **System Settings → Lock
+Screen**, and it starts the macOS screensaver by itself, whichever one Ooid would pick.
+Ooid's screensaver doesn't lock your Mac. The macOS one asks for your password according
+to **Require password after screen saver begins or display is turned off**, on the same
+page. To see Ooid's first and have the macOS one take over later, set the macOS timer
+longer than Ooid's timeout.
+
+**On a schedule**, the macOS screensaver runs every day between two times you pick in
+Settings (22:00 to 07:00 to begin with), and Ooid's runs the rest of the day. If Ooid's
+screensaver is on when the macOS time starts, it hands over to the macOS one.
+
+### Ooid Black
+
+Ooid comes with **Ooid Black**, a macOS screensaver that shows a black screen and does
+nothing else, so it uses no GPU. Pair it with the schedule to keep the screen dark
+overnight. In Settings, click **Install Ooid Black…**. Ooid adds it to your screen
+savers and opens System Settings, where you pick Ooid Black (under Other) in
+**Wallpaper → Screen Saver…** (on macOS 15 and earlier, in **Screen Saver**). Because
+it's a real macOS screensaver, "Require password after screen saver begins or display is
+turned off" works as usual.
 
 ### Tune a scene
 
@@ -174,9 +202,13 @@ Your changes are saved per scene and kept across launches.
 Open it with <kbd>⌘</kbd> <kbd>,</kbd>, from the Ooid menu, or from the
 **Screensaver & menu bar…** link at the bottom of the Tune panel.
 
-<img src="docs/images/settings.webp" width="500" alt="The Settings window: screensaver timeout and hot corner, menu bar, frame rate, resolution and idle frame rate options">
+<img src="docs/images/settings.webp" width="500" alt="The Settings window: screensaver timeout and hot corner, the Ooid / macOS / On a schedule choice with the macOS hours, Install Ooid Black, open at login, menu bar, frame rate, resolution and idle frame rate options">
 
 - **Screensaver:** start automatically when idle, the timeout, and a hot corner.
+- **Use:** Ooid, macOS, or On a schedule with the times the macOS screensaver runs.
+- **Install Ooid Black…:** see [Ooid Black](#ooid-black).
+- **Open at login:** Ooid starts with no window when you log in, ready to run the
+  screensaver. Open it from the menu bar icon, or from the Dock without one.
 - **Show in menu bar:** adds the menu bar icon. Closing the window then hides Ooid
   from the Dock instead of quitting.
 - **Frame rate:** 30 (the default), 60 or 120 fps.
@@ -265,16 +297,19 @@ Ooid/
 ├── Casks/ooid.rb                 # Homebrew cask
 ├── Scripts/build-dmg.sh          # Builds the .app and DMG
 ├── docs/images/                  # README screenshots
-└── Sources/Ooid/
-    ├── main.swift                # NSApp bootstrap, window, menu, updater
-    ├── AppResources.swift        # Resource lookup that avoids Bundle.module
-    ├── SettingsWindow.swift      # Settings window
-    ├── Renderer.swift            # MTKViewDelegate, pipeline cache, uniform ring
-    ├── MetalContentView.swift    # Custom MTKView: input + occlusion pause
-    ├── OverlayView.swift         # AppKit overlay (brand / stage / nav)
-    ├── ShaderCatalog.swift       # per-shader metadata: title, copy, params, render scale
-    ├── Bench.swift               # `--bench`: offscreen GPU timing through the real Renderer
-    └── Shaders.metal             # All shaders (and their pre-passes) in Metal Shading Language
+├── Sources/Ooid/
+│   ├── main.swift                # NSApp bootstrap, window, menu, updater
+│   ├── AppResources.swift        # Resource lookup that avoids Bundle.module
+│   ├── SettingsWindow.swift      # Settings window
+│   ├── SaverSchedule.swift       # the daily macOS-screensaver window
+│   ├── Renderer.swift            # MTKViewDelegate, pipeline cache, uniform ring
+│   ├── MetalContentView.swift    # Custom MTKView: input + occlusion pause
+│   ├── OverlayView.swift         # AppKit overlay (brand / stage / nav)
+│   ├── ShaderCatalog.swift       # per-shader metadata: title, copy, params, render scale
+│   ├── Bench.swift               # `--bench`: offscreen GPU timing through the real Renderer
+│   └── Shaders.metal             # All shaders (and their pre-passes) in Metal Shading Language
+└── Sources/OoidBlack/
+    └── OoidBlackView.swift       # Ooid Black, the bundled black macOS screensaver
 ```
 
 All shaders share one file so helper functions and the noise toolkit are compiled

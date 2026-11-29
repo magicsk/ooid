@@ -40,6 +40,32 @@ chmod +x "$APP/Contents/MacOS/Ooid"
 # just stage resources flat in Contents/Resources.
 cp "$(find .build/release/Ooid_Ooid.bundle -name Shaders.metal | head -1)" "$APP/Contents/Resources/Shaders.metal"
 
+# --- Ooid Black screensaver --------------------------------------------------
+# A .saver bundle around the OoidBlack dylib. In Contents/PlugIns the app's
+# signature seals it as nested code, so it's signed and notarized with the
+# app; Settings copies it into ~/Library/Screen Savers.
+SAVER="$APP/Contents/PlugIns/Ooid Black.saver"
+mkdir -p "$SAVER/Contents/MacOS"
+cp .build/release/libOoidBlack.dylib "$SAVER/Contents/MacOS/OoidBlack"
+cat > "$SAVER/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleExecutable</key><string>OoidBlack</string>
+    <key>CFBundleIdentifier</key><string>com.magicsk.Ooid.Black</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>Ooid Black</string>
+    <key>CFBundlePackageType</key><string>BNDL</string>
+    <key>CFBundleShortVersionString</key><string>$VERSION</string>
+    <key>CFBundleVersion</key><string>$VERSION</string>
+    <key>NSPrincipalClass</key><string>OoidBlackView</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+</dict>
+</plist>
+PLIST
+
 # --- Sparkle + licenses ------------------------------------------------------
 mkdir -p "$APP/Contents/Frameworks"
 ditto .build/release/Sparkle.framework "$APP/Contents/Frameworks/Sparkle.framework"
@@ -110,6 +136,7 @@ else
   sign --preserve-metadata=entitlements "$S/XPCServices/Downloader.xpc"
   sign "$S/Autoupdate" "$S/Updater.app"
   sign "$APP/Contents/Frameworks/Sparkle.framework"
+  sign "$SAVER"
   sign "$APP"
 fi
 codesign --verify --deep --strict --verbose=2 "$APP"
