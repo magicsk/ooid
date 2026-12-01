@@ -33,7 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // are mutually exclusive. We snapshot the window's normal-mode state on
     // entry so restoring is a single assignment back.
     private enum PresentationMode { case normal, wallpaper, screensaver }
-    private var mode: PresentationMode = .normal
+    private var mode: PresentationMode = .normal {
+        didSet { updateOverlayTimer(); updateIdleMonitor() }
+    }
     private var savedFrame: NSRect = .zero
     private var savedStyleMask: NSWindow.StyleMask = []
     private var savedLevel: NSWindow.Level = .normal
@@ -59,6 +61,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         static let shaderOptions          = "shaderOptions"
         static let shaderColors           = "shaderColors"
         static let shader                 = "shader"
+        static let collection             = "collection"
+    }
+
+    // The user's changes to the default collection, [fragment function: in
+    // the list], so a scene they never touched follows the default.
+    private var collectionChanges: [String: Bool] {
+        get { UserDefaults.standard.dictionary(forKey: Defaults.collection) as? [String: Bool] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: Defaults.collection) }
+    }
+    private func inCollection(_ i: Int) -> Bool {
+        let fn = ShaderCatalog.entries[i].fragmentFunction
+        return collectionChanges[fn] ?? ShaderCatalog.defaultCollection.contains(fn)
+    }
+    private func applyCollection() {
+        renderer.collection = ShaderCatalog.entries.indices.filter(inCollection)
+        overlay.setCollection(renderer.collection)
+        refreshOverlay(index: renderer.currentShaderIndex)
     }
 
     // Slider and palette tweaks, keyed by fragment function so they survive
@@ -206,6 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // The macOS screensaver doesn't change `mode`, so the idle check needs
     // its own once-per-idle-stretch latch.
     private var idleFired = false
+    private var idleRetryAt: CFTimeInterval = 0
     // The last seen systemSaverActive, so a hand-over fires only on the flip.
     private var lastSystemSaverActive = false
     private var idleCheckTimer: Timer?
@@ -324,6 +344,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // Never keeps the last delay, so an off-list one stays in the popup.
             self?.autoScreensaverEnabled = minutes > 0
             if minutes > 0 { self?.autoScreensaverMinutes = Double(minutes) }
+            self?.updateIdleMonitor()
         }
         settingsController.onShowInMenuBarToggled = { [weak self] enabled in
             self?.setShowInMenuBar(enabled)
@@ -335,6 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // doesn't immediately trigger.
             self.hotCornerEnteredAt = nil
             self.hotCornerArmed = true
+            self.updateIdleMonitor()
         }
         settingsController.onFrameRateChanged = { [weak self] fps in
             guard let self = self else { return }
@@ -398,6 +420,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let fns = ShaderCatalog.entries.map(\.fragmentFunction)
         renderer.selectShader(UserDefaults.standard.string(forKey: Defaults.shader).flatMap(fns.firstIndex)
                               ?? fns.firstIndex(of: "fs12_flowfield") ?? 0)
+        // A scene picked before collections existed stays in the list.
+        if !inCollection(renderer.currentShaderIndex) {
+            collectionChanges[fns[renderer.currentShaderIndex]] = true
+        }
+        applyCollection()
         metalView.setActiveFps(maxFrameRate)
         metalView.setIdleThrottleEnabled(idleThrottleEnabled)
         metalView.setResolution(resolution)
@@ -409,22 +436,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         overlay.applyColorSet(renderer.colorSet(for: renderer.currentShaderIndex))
 
         if showInMenuBar { installStatusItem() }
-        startIdleMonitor()
+        updateIdleMonitor()
 
-        // 10 Hz UI tick updates the coord/intensity readouts without pulling into the render loop.
-        overlayTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 10.0, repeats: true) { [weak self] _ in
-            self?.overlay.render(index: self!.renderer.currentShaderIndex,
-                                 coord: self!.renderer.coord,
-                                 intensity: self!.renderer.intensity)
-        }
-        RunLoop.main.add(overlayTimer!, forMode: .common)
-
+        updateOverlayTimer()
         installMenu()
     }
 
     private func refreshOverlay(index: Int) {
         overlay.render(index: index, coord: renderer.coord, intensity: renderer.intensity)
     }
+
+    // A 10 Hz tick updates the coord/intensity readouts without pulling into
+    // the render loop. It runs only while the chrome is on screen: not in
+    // wallpaper or screensaver mode, nor while the window is hidden or covered.
+    private func updateOverlayTimer() {
+        let want = mode == .normal && window.occlusionState.contains(.visible)
+        guard want != (overlayTimer != nil) else { return }
+        overlayTimer?.invalidate()
+        overlayTimer = nil
+        guard want else { return }
+        refreshOverlay(index: renderer.currentShaderIndex)
+        let t = Timer(timeInterval: 1.0 / 10.0, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.refreshOverlay(index: self.renderer.currentShaderIndex)
+        }
+        t.tolerance = 0.02
+        RunLoop.main.add(t, forMode: .common)
+        overlayTimer = t
+    }
+    func windowDidChangeOcclusionState(_ notification: Notification) { updateOverlayTimer() }
 
     // Wallpaper mode: drop the window onto the desktop layer (behind all
     // app windows, in front of the system wallpaper, behind desktop icons).
@@ -521,8 +561,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func exitScreensaverMode() {
         guard mode == .screensaver else { return }
 
-        // Mark us out of screensaver mode immediately so the 30 Hz auto-
-        // pilot stops driving the shader and rapid-fire exit events become
+        // Mark us out of screensaver mode immediately so the autopilot
+        // stops driving the shader and rapid-fire exit events become
         // no-ops during the fade-out.
         mode = .normal
         metalView.setScreensaverMode(false)
@@ -552,18 +592,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    // Combined periodic check — tests both the global idle timer (for
-    // auto-screensaver) and the hot-corner cursor position. 0.3 s cadence
-    // is fast enough for hot-corner dwell detection (~350 ms trigger) and
-    // still cheap: two IOKit/NSEvent lookups and a bit of math.
-    private func startIdleMonitor() {
+    // Combined periodic check — the hand-over to the macOS screensaver, the
+    // global idle timer (for auto-screensaver) and the hot-corner cursor
+    // position. Every 0.3 s while a hot corner is set, fast enough for its
+    // ~350 ms dwell; otherwise every 2 s, plenty for a delay in minutes. Off
+    // while nothing needs it: no idle timer, no hot corner and no Ooid
+    // screensaver on screen.
+    private func updateIdleMonitor() {
+        let want = autoScreensaverEnabled || hotCorner != .none || mode == .screensaver
+        let interval: TimeInterval? = want ? (hotCorner != .none ? 0.3 : 2) : nil
+        guard interval != idleCheckTimer?.timeInterval else { return }
         idleCheckTimer?.invalidate()
+        idleCheckTimer = nil
+        guard let interval else { return }
         lastSystemSaverActive = systemSaverActive
-        let timer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             self?.checkSaverHandOver()
             self?.checkIdle()
             self?.checkHotCorner()
         }
+        timer.tolerance = interval / 6
         RunLoop.main.add(timer, forMode: .common)
         idleCheckTimer = timer
     }
@@ -589,10 +637,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .combinedSessionState, eventType: anyEvent)
         guard idleSeconds >= autoScreensaverMinutes * 60 else { idleFired = false; return }
         guard !idleFired else { return }
+        // Ooid's own can't start from wallpaper mode (startAutoScreensaver),
+        // so don't keep asking IOKit every tick while the wallpaper is up.
+        guard systemSaverActive || mode == .normal else { return }
         // Don't fire while another process is keeping the display awake
         // (video playback, presentations, screen share, etc. — the same
-        // signal the macOS screensaver uses).
-        if isDisplaySleepPrevented() { return }
+        // signal the macOS screensaver uses). Asking costs an IPC round trip,
+        // so through a film it's asked every 5 s, not every tick.
+        guard CACurrentMediaTime() >= idleRetryAt else { return }
+        if isDisplaySleepPrevented() { idleRetryAt = CACurrentMediaTime() + 5; return }
         idleFired = startAutoScreensaver()
     }
 
@@ -810,6 +863,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         item.submenu = menu
         return item
     }
+    // View → Collection: every scene, checked when it's in the list, then
+    // two shortcuts. validateMenuItem keeps the checkmarks current.
+    private static let allScenesTag = -1, defaultCollectionTag = -2
+    private func makeCollectionItem() -> NSMenuItem {
+        let menu = NSMenu()
+        for (i, e) in ShaderCatalog.entries.enumerated() {
+            menu.addItem(itemTitle: e.shortLabel, selector: #selector(collectionAction(_:))).tag = i
+        }
+        menu.addItem(.separator())
+        menu.addItem(itemTitle: "All Scenes", selector: #selector(collectionAction(_:))).tag = Self.allScenesTag
+        menu.addItem(itemTitle: "Default Collection", selector: #selector(collectionAction(_:))).tag = Self.defaultCollectionTag
+        for i in menu.items where i.action != nil { i.target = self }
+        let item = NSMenuItem(title: "Collection", action: nil, keyEquivalent: "")
+        item.submenu = menu
+        return item
+    }
+    @objc private func collectionAction(_ sender: NSMenuItem) {
+        let fns = ShaderCatalog.entries.map(\.fragmentFunction)
+        switch sender.tag {
+        case Self.allScenesTag: collectionChanges = Dictionary(uniqueKeysWithValues: fns.map { ($0, true) })
+        case Self.defaultCollectionTag: collectionChanges = [:]
+        default: collectionChanges[fns[sender.tag]] = !inCollection(sender.tag)
+        }
+        // A scene that just left the list hands over to the next one in it.
+        let list = ShaderCatalog.entries.indices.filter(inCollection)
+        let current = renderer.currentShaderIndex
+        if !list.contains(current), let next = list.first(where: { $0 > current }) ?? list.first {
+            renderer.selectShader(next)
+        }
+        applyCollection()
+    }
+
     @objc private func saverChoiceAction(_ sender: NSMenuItem) { setSaverChoice(sender.tag) }
     @objc private func swapSaverAction(_ sender: NSMenuItem) {
         saverSwapToSystem = !plannedSystemSaver(at: Date())
@@ -899,6 +984,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let viewItems = [item("Start Screensaver", #selector(menuStartScreensaver(_:)), target: self),
                          item("Wallpaper Mode", #selector(menuToggleWallpaper(_:)), target: self),
                          makeSaverChoiceItem(),
+                         makeCollectionItem(),
                          .separator(),
                          item("Toggle Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f")]
         let windowMenu = submenu("Window", [item("Close", #selector(NSWindow.performClose(_:)), "w"),
@@ -918,6 +1004,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 extension AppDelegate: NSMenuItemValidation, NSMenuDelegate {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(menuToggleWallpaper(_:)) { item.state = mode == .wallpaper ? .on : .off }
+        if item.action == #selector(collectionAction(_:)) {
+            let list = renderer.collection
+            switch item.tag {
+            case Self.allScenesTag: item.state = list.count == ShaderCatalog.entries.count ? .on : .off
+            case Self.defaultCollectionTag:
+                let fns = Set(list.map { ShaderCatalog.entries[$0].fragmentFunction })
+                item.state = fns == ShaderCatalog.defaultCollection ? .on : .off
+            default:
+                item.state = list.contains(item.tag) ? .on : .off
+                return list != [item.tag]   // the list can't go empty
+            }
+        }
         return true
     }
 

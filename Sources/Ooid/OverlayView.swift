@@ -240,13 +240,15 @@ final class OverlayView: NSView {
     }
 
     // MARK: - Nav
-    private var navButtons: [NSButton] = []
+    // The scenes in the list (catalog indices), numbered 1… in this order.
+    private var collection = Array(ShaderCatalog.entries.indices)
+    private var navButtons: [NavButton] = []
     private func populateNav() {
         navButtons.removeAll()
         nav.subviews.forEach { $0.removeFromSuperview() }
-        for (i, entry) in ShaderCatalog.entries.enumerated() {
+        for (slot, i) in collection.enumerated() {
             let b = NavButton()
-            b.setLabel(index: i + 1, text: entry.shortLabel)
+            b.setLabel(index: slot + 1, text: ShaderCatalog.entries[i].shortLabel)
             b.tag = i
             b.target = self
             b.action = #selector(navClicked(_:))
@@ -254,6 +256,12 @@ final class OverlayView: NSView {
             navButtons.append(b)
         }
         nav.needsLayout = true
+    }
+    func setCollection(_ indices: [Int]) {
+        guard indices != collection else { return }
+        collection = indices
+        populateNav()
+        for b in navButtons { b.isSelected = b.tag == currentIndex }
     }
     @objc private func navClicked(_ sender: NSButton) {
         onSelect?(sender.tag)
@@ -316,9 +324,7 @@ final class OverlayView: NSView {
             stageParams.addArrangedSubview(Self.paramPill(key: k, val: v))
         }
 
-        for (i, b) in navButtons.enumerated() {
-            (b as? NavButton)?.isSelected = (i == index)
-        }
+        for b in navButtons { b.isSelected = b.tag == index }
 
         optionsPanel.configure(for: entry)
         // The panel always has the global Mouse/Screensaver section, so the
@@ -328,8 +334,8 @@ final class OverlayView: NSView {
     private func applyLiveReadout(index: Int, coord: SIMD2<Float>, intensity: Float) {
         coordLabel.value = String(format: "%.2f, %.2f", coord.x, coord.y)
         intensityRow.value = intensity
-        let idxStr = index + 1 < 10 ? "0\(index + 1)" : "\(index + 1)"
-        shaderLabel.value = "\(idxStr)/\(ShaderCatalog.entries.count)"
+        let n = (collection.firstIndex(of: index) ?? index) + 1
+        shaderLabel.value = String(format: "%02d/%02d", n, collection.count)
     }
 
     private func applyTitle(title: String, em: String) {
@@ -473,6 +479,7 @@ private final class LabelRow: NSView {
     var value: String {
         get { valueField.stringValue }
         set {
+            guard newValue.uppercased() != valueField.stringValue else { return }
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: OverlayView.monoFont(size: 10.5, weight: .medium),
                 .foregroundColor: OverlayView.fg,
@@ -542,7 +549,7 @@ private final class IntensityRow: NSView {
 }
 
 private final class IntensityBar: NSView {
-    var value: Float = 0.3 { didSet { needsDisplay = true } }
+    var value: Float = 0.3 { didSet { if value != oldValue { needsDisplay = true } } }
     override var wantsUpdateLayer: Bool { false }
     override func draw(_ dirtyRect: NSRect) {
         OverlayView.stroke.setFill()

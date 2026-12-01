@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Living wallpapers for your Mac.</b><br>
-  27 interactive GPU shaders that react to your cursor. Run them in a window,<br>
+  37 interactive GPU shaders that react to your cursor. Run them in a window,<br>
   behind your desktop icons as a live wallpaper, or as your screensaver.
 </p>
 
@@ -22,7 +22,7 @@
   &nbsp;·&nbsp;
   <a href="#install">Homebrew</a>
   &nbsp;·&nbsp;
-  <a href="#gallery">See all 27 scenes</a>
+  <a href="#gallery">See all 37 scenes</a>
 </p>
 
 ![Ooid showing the Sky lanterns scene, with its title, description and the list of scenes along the bottom](docs/images/hero.webp)
@@ -35,9 +35,11 @@ lifts off, a supernova goes off.
 
 ## Features
 
-- **27 scenes.** They range from glossy materials (mercury, holographic foil, bismuth)
-  and physics toys (a ripple tank, reaction–diffusion coral, a black hole) to calm night
-  scenes (sky lanterns, a moonlit sea, a zen garden).
+- **37 scenes.** They range from glossy materials (mercury, holographic foil, bismuth)
+  and physics toys (a ripple tank, reaction–diffusion coral, a pendulum wave) to calm night
+  scenes (sky lanterns, snow in a pine forest, the northern lights).
+- **A collection for your screensaver.** Out of the box the list shows the 22 calm, dark
+  scenes that make the best screensavers. Add or remove any scene in **View → Collection**.
 - **Interactive.** In each scene your cursor plays a part: a magnet, a heat source, a breeze, a rake.
 - **Window, wallpaper or screensaver.** Watch it in a window or full screen, put it
   behind your desktop icons as a live wallpaper, or let it take over when you step away.
@@ -47,7 +49,7 @@ lifts off, a supernova goes off.
   or on a daily schedule, such as every night from 22:00 to 07:00.
 - **Ooid Black included.** A plain black macOS screensaver that uses no GPU, for the
   hours the macOS screensaver runs. Ooid installs it for you.
-- **Make it yours.** Seven scenes have sliders and color presets, and you can pick your
+- **Make it yours.** Seventeen scenes have sliders and color presets, and you can pick your
   own colors too. Ooid remembers your changes and the last scene you picked.
 - **Light on the battery.** 30 fps by default, 15 fps while nothing is moving, fully
   paused when the window is hidden, and a resolution setting from Battery saver to native.
@@ -79,36 +81,57 @@ lifts off, a supernova goes off.
   <tr>
     <td valign="top"><img src="docs/images/shaders/10-lens.webp" alt="Lens"><br><b>10 · Lens</b><br><sub>A black hole that bends the starlight around your cursor.</sub></td>
     <td valign="top"><img src="docs/images/shaders/11-drift.webp" alt="Drift"><br><b>11 · Drift</b><br><sub>Pastel ribbons meandering through a flow field.</sub></td>
-    <td valign="top"><img src="docs/images/shaders/12-flow-field.webp" alt="Flow field"><br><b>12 · Flow field</b><br><sub>Copper rods lined up along a slowly turning current.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/12-flow-field.webp" alt="Flow field"><br><b>12 · Flow field</b> ★<br><sub>Copper rods lined up along a slowly turning current.</sub></td>
   </tr>
   <tr>
     <td valign="top"><img src="docs/images/shaders/13-ripple.webp" alt="Ripple"><br><b>13 · Ripple</b><br><sub>Waves crossing in a ripple tank. Click to drop a stone.</sub></td>
-    <td valign="top"><img src="docs/images/shaders/14-contours.webp" alt="Contours"><br><b>14 · Contours</b><br><sub>An eroding landscape drawn as contour lines.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/14-contours.webp" alt="Contours"><br><b>14 · Contours</b> ★<br><sub>An eroding landscape drawn as contour lines.</sub></td>
     <td valign="top"><img src="docs/images/shaders/15-marbling.webp" alt="Marbling"><br><b>15 · Marbling</b><br><sub>Suminagashi ink rings blooming on still water.</sub></td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/images/shaders/16-lava.webp" alt="Lava"><br><b>16 · Lava</b><br><sub>A lava lamp: wax heats, rises, cools and sinks.</sub></td>
-    <td valign="top"><img src="docs/images/shaders/17-galaxy.webp" alt="Galaxy"><br><b>17 · Galaxy</b><br><sub>A spiral galaxy you can tilt. Click for a supernova.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/16-lava.webp" alt="Lava"><br><b>16 · Lava</b> ★<br><sub>A lava lamp: wax heats, rises, cools and sinks.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/17-galaxy.webp" alt="Galaxy"><br><b>17 · Galaxy</b> ★<br><sub>A spiral galaxy you can tilt. Click for a supernova.</sub></td>
     <td valign="top"><img src="docs/images/shaders/18-halftone.webp" alt="Halftone"><br><b>18 · Halftone</b><br><sub>Three rotated dot screens printing a rolling swell.</sub></td>
   </tr>
   <tr>
     <td valign="top"><img src="docs/images/shaders/19-glass.webp" alt="Glass"><br><b>19 · Glass</b><br><sub>Stained glass with the sun moving behind it.</sub></td>
-    <td valign="top"><img src="docs/images/shaders/20-fireflies.webp" alt="Fireflies"><br><b>20 · Fireflies</b><br><sub>Fireflies at dusk that slowly start flashing in sync.</sub></td>
-    <td valign="top"><img src="docs/images/shaders/21-phosphor.webp" alt="Phosphor"><br><b>21 · Phosphor</b><br><sub>An oscilloscope tracing a Lissajous knot on glowing phosphor.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/20-fireflies.webp" alt="Fireflies"><br><b>20 · Fireflies</b> ★<br><sub>Fireflies at dusk that slowly start flashing in sync.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/21-phosphor.webp" alt="Phosphor"><br><b>21 · Phosphor</b> ★<br><sub>An oscilloscope tracing a Lissajous knot on glowing phosphor.</sub></td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/images/shaders/22-turing.webp" alt="Turing"><br><b>22 · Turing</b><br><sub>Reaction–diffusion coral that keeps growing and never settles.</sub></td>
-    <td valign="top"><img src="docs/images/shaders/23-rain.webp" alt="Rain"><br><b>23 · Rain</b><br><sub>Raindrops on a misted window, lit by the street outside.</sub></td>
-    <td valign="top"><img src="docs/images/shaders/24-jellyfish.webp" alt="Jellyfish"><br><b>24 · Jellyfish</b><br><sub>Glowing jellyfish pulsing through dark water.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/22-turing.webp" alt="Turing"><br><b>22 · Turing</b> ★<br><sub>Reaction–diffusion coral that keeps growing and never settles.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/23-rain.webp" alt="Rain"><br><b>23 · Rain</b> ★<br><sub>Raindrops on a misted window, lit by the street outside.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/24-jellyfish.webp" alt="Jellyfish"><br><b>24 · Jellyfish</b> ★<br><sub>Glowing jellyfish pulsing through dark water.</sub></td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/images/shaders/25-lanterns.webp" alt="Lanterns"><br><b>25 · Lanterns</b><br><sub>Sky lanterns rising over a still lake at dusk.</sub></td>
-    <td valign="top"><img src="docs/images/shaders/26-moonlit-sea.webp" alt="Moonlit sea"><br><b>26 · Moonlit sea</b><br><sub>A slow swell under a low moon. Click and a fish jumps.</sub></td>
-    <td valign="top"><img src="docs/images/shaders/27-zen-garden.webp" alt="Zen garden"><br><b>27 · Zen garden</b><br><sub>Raked gravel, and your cursor is the rake.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/25-lanterns.webp" alt="Lanterns"><br><b>25 · Lanterns</b> ★<br><sub>Sky lanterns rising over a still lake at dusk.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/26-moonlit-sea.webp" alt="Moonlit sea"><br><b>26 · Moonlit sea</b> ★<br><sub>A slow swell under a low moon. Click and a fish jumps.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/27-zen-garden.webp" alt="Zen garden"><br><b>27 · Zen garden</b> ★<br><sub>Raked gravel, and your cursor is the rake.</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/shaders/28-snowfall.webp" alt="Snowfall"><br><b>28 · Snowfall</b> ★<br><sub>Snow drifting through a spruce forest at night. Your cursor is the breeze.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/29-northern-lights.webp" alt="Northern lights"><br><b>29 · Northern lights</b> ★<br><sub>Aurora curtains folding over a frozen lake. Click for a surge.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/30-embers.webp" alt="Embers"><br><b>30 · Embers</b> ★<br><sub>Campfire sparks rising and cooling into the dark. Click to toss on a log.</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/shaders/31-koi-pond.webp" alt="Koi pond"><br><b>31 · Koi pond</b> ★<br><sub>Koi gliding under lily pads. Click to drop a pellet.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/32-star-trails.webp" alt="Star trails"><br><b>32 · Star trails</b> ★<br><sub>A long exposure running live: stars wheel around the pole.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/33-incense.webp" alt="Incense smoke"><br><b>33 · Incense smoke</b> ★<br><sub>Ribbons of smoke curling up in the dark. Click to puff a smoke ring.</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/shaders/34-night-earth.webp" alt="Night Earth"><br><b>34 · Night Earth</b> ★<br><sub>City lights sliding by from low orbit. Click for a storm.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/35-pendulums.webp" alt="Pendulum wave"><br><b>35 · Pendulum wave</b> ★<br><sub>Glowing pendulums swinging into waves and snakes, back in line every minute.</sub></td>
+    <td valign="top"><img src="docs/images/shaders/36-mountain-mist.webp" alt="Mountain mist"><br><b>36 · Mountain mist</b> ★<br><sub>Ridges and valley fog at blue hour. Click to flush a flock of birds.</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/shaders/37-chladni-plate.webp" alt="Chladni plate"><br><b>37 · Chladni plate</b> ★<br><sub>Sand drawing the nodal lines of a singing plate. Click to bow it.</sub></td>
+    <td></td>
+    <td></td>
   </tr>
 </table>
 
-These are single frames rendered by Ooid itself. They look better in motion.
+These are single frames rendered by Ooid itself. They look better in motion. Scenes marked
+★ are in the default collection.
 
 ## Install
 
@@ -137,6 +160,12 @@ leave updates to the app, so `brew upgrade` won't change it.
 Ooid opens in a window. Click a name in the list along the bottom, or press <kbd>←</kbd>
 <kbd>→</kbd> or <kbd>Space</kbd> to step through them. Move the mouse to play with the
 scene, and click to disturb it. <kbd>F</kbd> toggles full screen.
+
+The list is your **collection**. It starts with the 22 calm, dark scenes that make the
+best screensavers (★ in the [gallery](#gallery)). To add or remove a scene, choose it in
+**View → Collection**. **All Scenes** puts every scene in the list, and **Default
+Collection** goes back to the starting set. The arrow keys, <kbd>Space</kbd> and the
+number keys only step through the scenes in your collection.
 
 ### Live wallpaper
 
@@ -191,9 +220,10 @@ Click **Tune** to open the options panel.
 
 ![The Tune panel open on the Lava scene, with Flow, Wax, Blob size and Glow sliders, a color preset menu and three color wells](docs/images/tune.webp)
 
-- **Sliders.** Flow field, Lava, Rain, Jellyfish, Lanterns, Moonlit sea and Zen garden
-  each have four. Lava, for example, has Flow, Wax, Blob size and Glow.
-- **Colors.** The same seven scenes come with color presets, plus three color wells
+- **Sliders.** Flow field, Lava, Rain, Jellyfish, Lanterns, Moonlit sea, Zen garden and
+  the ten scenes from Snowfall on each have four. Lava, for example, has Flow, Wax, Blob
+  size and Glow.
+- **Colors.** The same 17 scenes come with color presets, plus three color wells
   for making your own palette.
 - **Mouse effects** turns cursor interaction on or off for every scene.
 
@@ -229,8 +259,8 @@ the **Settings…** link at the bottom of the Tune panel.
 |---|---|
 | Move the mouse | Plays with the scene. Each one reacts differently: a gravity well, a magnet, heat, a breeze, a black hole… |
 | Click | Disturbs it: a shockwave, a stone, a lantern, a supernova… |
-| <kbd>1</kbd>…<kbd>9</kbd>, <kbd>0</kbd> | Jump to scene 1–10 |
-| <kbd>←</kbd> <kbd>→</kbd>, <kbd>Space</kbd> | Previous / next scene |
+| <kbd>1</kbd>…<kbd>9</kbd>, <kbd>0</kbd> | Jump to scene 1–10 of your collection |
+| <kbd>←</kbd> <kbd>→</kbd>, <kbd>Space</kbd> | Previous / next scene in your collection |
 | <kbd>W</kbd> | Wallpaper mode on or off |
 | <kbd>S</kbd> | Start the screensaver |
 | <kbd>-</kbd> <kbd>=</kbd> | Lower / raise the resolution |

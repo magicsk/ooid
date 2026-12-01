@@ -45,9 +45,6 @@ final class MetalContentView: MTKView {
     // mode (classic-screensaver behavior — the program drives the view,
     // not the user). Clicks, keys, and any real mouse movement after a
     // short grace period exit.
-    private var lastRealMouseAt: CFTimeInterval = CACurrentMediaTime()
-    private var autoPilotActive = false
-    private var autoPilotStartedAt: CFTimeInterval = 0
     private var nextAutoClickAt: CFTimeInterval = 0
     private var screensaverTimer: Timer?
     private var screensaverEnteredAt: CFTimeInterval = 0
@@ -96,12 +93,30 @@ final class MetalContentView: MTKView {
             mtl.minificationFilter  = .linear
         }
 
-        idleTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            self?.evaluateIdleState()
-        }
-        RunLoop.main.add(idleTimer!, forMode: .common)
+        updateIdleTimer()
     }
     required init(coder: NSCoder) { fatalError() }
+
+    // The idle-fps check and the wallpaper cursor poll only matter while
+    // frames are drawn, so they stop while paused (hidden, covered, minimized).
+    override var isPaused: Bool {
+        didSet {
+            guard isPaused != oldValue else { return }
+            updateIdleTimer()
+            updateWallpaperPoll()
+            updateScreensaverTimer()
+        }
+    }
+    private func updateIdleTimer() {
+        guard isPaused != (idleTimer == nil) else { return }
+        idleTimer?.invalidate()
+        idleTimer = nil
+        guard !isPaused else { return }
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.evaluateIdleState() }
+        t.tolerance = 0.1
+        RunLoop.main.add(t, forMode: .common)
+        idleTimer = t
+    }
 
     // MARK: - Occlusion / visibility handling
     override func viewDidMoveToWindow() {
@@ -231,9 +246,6 @@ final class MetalContentView: MTKView {
         let ny = Float(p.y / max(1, bounds.height))
         renderer.updateMouseNormalized(SIMD2<Float>(nx, ny))
         noteInteraction()
-        // Real user input — bump the screensaver idle timestamp so auto-pilot
-        // releases control (if it had it) on the next tick.
-        lastRealMouseAt = CACurrentMediaTime()
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -243,7 +255,7 @@ final class MetalContentView: MTKView {
         let nx = Float(p.x / max(1, bounds.width))
         let ny = Float(p.y / max(1, bounds.height))
         renderer.impulseClick(at: SIMD2<Float>(nx, ny))
-        noteInteraction()
+        if renderer.mouseEffectsEnabled { noteInteraction() }   // otherwise a click changes nothing
     }
 
     // MARK: - Keyboard
@@ -277,10 +289,10 @@ final class MetalContentView: MTKView {
         if let ch = chars.first {
             switch ch {
             case "1", "2", "3", "4", "5", "6", "7", "8", "9":
-                if let n = ch.wholeNumberValue { renderer.selectShader(n - 1) }
+                if let n = ch.wholeNumberValue { renderer.selectSlot(n - 1) }
                 noteInteraction(); return
             case "0":
-                renderer.selectShader(9); noteInteraction(); return
+                renderer.selectSlot(9); noteInteraction(); return
             case "-", "_":
                 setResolution(resolutionIndex - 1); onResolutionStepped?(resolutionIndex); return
             case "=", "+":
@@ -316,29 +328,39 @@ final class MetalContentView: MTKView {
     // from the first frame, cursor is hidden, and any real input exits.
     func setScreensaverMode(_ on: Bool) {
         isScreensaverMode = on
-        screensaverTimer?.invalidate()
-        screensaverTimer = nil
-        autoPilotActive = false
-
+        renderer.autopilot = nil
         if on {
             let now = CACurrentMediaTime()
             screensaverEnteredAt = now
-            autoPilotActive = true
-            autoPilotStartedAt = now
+            // The renderer reads the invisible cursor once per frame, so it
+            // glides at any frame rate without a timer of its own.
+            renderer.autopilot = { Self.autoPilotPosition(at: $0 - now) }
             // First synthesised click 4–8 s in — quick enough that the
             // screensaver feels alive, not quiet.
             nextAutoClickAt = now + Double.random(in: 4 ... 8)
-
-            let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
-                self?.screensaverTick()
-            }
-            RunLoop.main.add(t, forMode: .common)
-            screensaverTimer = t
         }
+        updateScreensaverTimer()
+    }
+
+    // Clicks and the input check, at 10 Hz: input ends the screensaver within
+    // a tenth of a second. Stopped while paused (the display went to sleep):
+    // the first tick after it wakes sees the input that woke it.
+    private func updateScreensaverTimer() {
+        let want = isScreensaverMode && !isPaused
+        guard want != (screensaverTimer != nil) else { return }
+        screensaverTimer?.invalidate()
+        screensaverTimer = nil
+        guard want else { return }
+        let t = Timer(timeInterval: 1.0 / 10.0, repeats: true) { [weak self] _ in
+            self?.screensaverTick()
+        }
+        t.tolerance = 0.02
+        RunLoop.main.add(t, forMode: .common)
+        screensaverTimer = t
     }
 
     private func screensaverTick() {
-        guard isScreensaverMode && autoPilotActive else { return }
+        guard isScreensaverMode else { return }
         let now = CACurrentMediaTime()
         // Any real input anywhere ends it, after the grace period, even when
         // Ooid isn't the active app: macOS may refuse to activate it (after a
@@ -350,11 +372,8 @@ final class MetalContentView: MTKView {
             onRequestScreensaverExit?()
             return
         }
-        let pos = autoPilotPosition(at: now - autoPilotStartedAt)
-        renderer.updateMouseNormalized(pos)
-
         if now >= nextAutoClickAt {
-            renderer.impulseClick(at: pos)
+            renderer.impulseClick(at: Self.autoPilotPosition(at: now - screensaverEnteredAt))
             nextAutoClickAt = now + Double.random(in: 6 ... 12)
         }
     }
@@ -363,7 +382,7 @@ final class MetalContentView: MTKView {
     // for any reasonable runtime, and naturally slow curves. Output is clamped
     // to 0.08–0.92 so we never hug the very edge (where most shaders lose
     // their interesting behavior behind the vignette).
-    private func autoPilotPosition(at t: CFTimeInterval) -> SIMD2<Float> {
+    private static func autoPilotPosition(at t: CFTimeInterval) -> SIMD2<Float> {
         let td = t
         let x = 0.5
             + 0.26 * sin(td * 0.121)
@@ -379,17 +398,27 @@ final class MetalContentView: MTKView {
         )
     }
 
-    private func startWallpaperInput() {
-        stopWallpaperInput()
-
-        // Poll the global cursor at the display's current cadence (~60 Hz).
-        // It's cheap — one screen/window coord conversion — and doesn't need
-        // Accessibility or Input Monitoring permissions.
-        let t = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+    // Poll the global cursor at 30 Hz while the wallpaper is on screen (the
+    // renderer smooths between samples). It's cheap — one screen/window
+    // coord conversion — and doesn't need Accessibility or Input Monitoring
+    // permissions. Stopped while paused: covered by windows, nothing to see.
+    private func updateWallpaperPoll() {
+        let want = wallpaperLocalMonitor != nil && !isPaused
+        guard want != (wallpaperPollTimer != nil) else { return }
+        wallpaperPollTimer?.invalidate()
+        wallpaperPollTimer = nil
+        guard want else { return }
+        let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             self?.pollWallpaperMouse()
         }
+        t.tolerance = 1.0 / 120.0
         RunLoop.main.add(t, forMode: .common)
         wallpaperPollTimer = t
+    }
+
+    private func startWallpaperInput() {
+        stopWallpaperInput()
+        lastPolledMouse = nil   // the screensaver may have moved the renderer's cursor since
 
         // Local monitor: clicks delivered to our app still reach us even when
         // our window isn't key (e.g. the user just Cmd-Tabbed back).
@@ -408,19 +437,23 @@ final class MetalContentView: MTKView {
         ) { [weak self] event in
             self?.handleWallpaperClick(event)
         }
+        updateWallpaperPoll()
     }
 
     private func stopWallpaperInput() {
-        wallpaperPollTimer?.invalidate()
-        wallpaperPollTimer = nil
         if let m = wallpaperLocalMonitor { NSEvent.removeMonitor(m); wallpaperLocalMonitor = nil }
         if let m = wallpaperGlobalMonitor { NSEvent.removeMonitor(m); wallpaperGlobalMonitor = nil }
+        updateWallpaperPoll()
     }
 
+    // Only a cursor that moved, with mouse effects on, counts as interaction;
+    // otherwise the idle throttle drops the wallpaper to 15 fps.
+    private var lastPolledMouse: SIMD2<Float>?
     private func pollWallpaperMouse() {
-        guard let pos = currentMouseNormalized() else { return }
+        guard let pos = currentMouseNormalized(), pos != lastPolledMouse else { return }
+        lastPolledMouse = pos
         renderer.updateMouseNormalized(pos)
-        noteInteraction()
+        if renderer.mouseEffectsEnabled { noteInteraction() }
     }
 
     private func handleWallpaperClick(_ event: NSEvent) {
@@ -431,7 +464,7 @@ final class MetalContentView: MTKView {
         } else {
             renderer.updateMouseNormalized(pos)
         }
-        noteInteraction()
+        if renderer.mouseEffectsEnabled { noteInteraction() }
     }
 
     private func currentMouseNormalized() -> SIMD2<Float>? {

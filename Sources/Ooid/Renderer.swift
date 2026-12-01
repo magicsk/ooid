@@ -38,6 +38,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     // (blob centers, ink drops…) once into `scene` instead of once per pixel.
     private var setupKernels: [MTLComputePipelineState?] = []
     private lazy var scene = device.makeBuffer(length: 64 * MemoryLayout<SIMD4<Float>>.stride, options: .storageModePrivate)!
+    private var sceneOwner = -1           // the scene last drawn: `scene` holds its state, if any
 
     // This frame's uniforms. ~100 bytes, so every encoder gets its own copy via
     // set*Bytes — no buffer ring, no in-flight semaphore, no per-frame
@@ -72,6 +73,9 @@ final class Renderer: NSObject, MTKViewDelegate {
     var optionValues: [Int: SIMD4<Float>] = [:]
     var colorValues: [Int: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)] = [:]
     var mouseEffectsEnabled: Bool = true
+    // Set while the screensaver runs: where its invisible cursor is at a
+    // given time. Read once per frame, so it glides at any frame rate.
+    var autopilot: ((CFTimeInterval) -> SIMD2<Float>)?
 
     func optionValue(for shaderIndex: Int) -> SIMD4<Float> {
         return optionValues[shaderIndex] ?? ShaderCatalog.defaultOptionVector(for: shaderIndex)
@@ -287,6 +291,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     func encodeFrame(_ cb: MTLCommandBuffer, into rpd: MTLRenderPassDescriptor, size drawableSize: CGSize, now: CFTimeInterval) {
         let dt = Float(max(0, min(0.1, now - lastTime)))
         lastTime = now
+        if let autopilot { updateMouseNormalized(autopilot(now)) }
 
         // Smooth mouse toward target with a lerp equivalent to the HTML prototype.
         // Normalize per-frame rate so animation speed is independent of refresh rate.
@@ -345,6 +350,15 @@ final class Renderer: NSObject, MTKViewDelegate {
             break
         }
 
+        // `scene` is shared, so state another scene left there could pass this
+        // one's tag check: clear it when the scene changes, and each starts fresh.
+        if sceneOwner != currentShader {
+            sceneOwner = currentShader
+            if setupKernels[currentShader] != nil, let blit = cb.makeBlitCommandEncoder() {
+                blit.fill(buffer: scene, range: 0..<scene.length, value: 0)
+                blit.endEncoding()
+            }
+        }
         if let kernel = setupKernels[currentShader], let enc = cb.makeComputeCommandEncoder() {
             enc.setComputePipelineState(kernel)
             enc.setBytes(&uniforms, length: uniformsSize, index: 0)
@@ -394,11 +408,27 @@ final class Renderer: NSObject, MTKViewDelegate {
         let idx = ((i % n) + n) % n
         if idx != currentShader {
             currentShader = idx
+            // A scene's trail buffer (up to ~15 MB at native size) starts
+            // fresh when it's next shown anyway, so don't keep it meanwhile.
+            accum = nil
+            click = 0   // a click belongs to the scene it landed in
             onShaderChange?(idx)
         }
     }
 
+    // Catalog indices of the scenes in the user's collection, in catalog
+    // order. The arrow keys, Space and the number keys move through these.
+    var collection: [Int] = []
+
     func cycleShader(_ delta: Int) {
-        selectShader(currentShader + delta)
+        let n = collection.count
+        guard n > 0 else { return }
+        let pos = collection.firstIndex(of: currentShader) ?? 0
+        selectShader(collection[((pos + delta) % n + n) % n])
+    }
+
+    // The number keys: the nth scene of the collection, from 0.
+    func selectSlot(_ slot: Int) {
+        if collection.indices.contains(slot) { selectShader(collection[slot]) }
     }
 }
