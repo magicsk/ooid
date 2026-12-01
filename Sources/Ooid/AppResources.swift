@@ -2,7 +2,7 @@ import Foundation
 
 // Resource lookup that never touches `Bundle.module`.
 //
-// Why: SwiftPM's auto-generated `Bundle.module` lazy-initialises by scanning
+// Why: SwiftPM's auto-generated `Bundle.module` lazy-initializes by scanning
 // a handful of candidate paths for the compiled resource bundle
 // (`Ooid_Ooid.bundle`) and calls `fatalError` if none match. On macOS 26
 // `Bundle(url:)` got stricter about what counts as a valid bundle — our

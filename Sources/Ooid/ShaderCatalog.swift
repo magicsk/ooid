@@ -7,7 +7,7 @@ struct ShaderOption {
     let units: String?         // optional suffix for the slider readout
 }
 
-// 3-stop colour palette, fed to the `col0..2` uniforms. What each stop means
+// 3-stop color palette, fed to the `col0..2` uniforms. What each stop means
 // is up to the shader; its entry names them in `colorLabels`.
 struct ColorPreset {
     let name: String
@@ -34,7 +34,7 @@ struct ShaderEntry {
     // so shaders must size features in screen units, never in pixels.
     // Re-tune with `swift run -c release Ooid --bench [--quality Q]`.
     let renderScale: CGFloat
-    // Non-empty = the options panel shows a colour section; the first preset is
+    // Non-empty = the options panel shows a color section; the first preset is
     // the default palette. `colorLabels` names the three wells.
     let colorPresets: [ColorPreset]
     let colorLabels: [String]
@@ -545,7 +545,7 @@ enum ShaderCatalog {
         )
     }
 
-    // Colour presets. The values are in NSColorWell-friendly 0..1 sRGB space;
+    // Color presets. The values are in NSColorWell-friendly 0..1 sRGB space;
     // the flow field boosts them internally for HDR pop through the tonemap.
     static let flowFieldPresets: [ColorPreset] = [
         ColorPreset(name: "Copper",

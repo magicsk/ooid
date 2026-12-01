@@ -4,7 +4,7 @@ using namespace metal;
 // Uniforms shared by every fragment shader. One buffer, ring-rotated by renderer.
 struct Uniforms {
     float2 res;
-    float2 mouse;         // normalised 0..1, y-up
+    float2 mouse;         // normalized 0..1, y-up
     float2 mouseV;
     float  time;
     float  click;         // decays from 1 on click
@@ -493,7 +493,7 @@ fragment float4 fs6_foil(VSOut in [[stage_in]], constant Uniforms& u [[buffer(0)
     float3 L = normalize(float3(m - p * 0.2, 1.2));
     float3 H = normalize(L + V);
 
-    // 2×2 neighbour loop (4 taps) — the exp(-d²·2.2) Gaussian weight on
+    // 2×2 neighbor loop (4 taps) — the exp(-d²·2.2) Gaussian weight on
     // opposite-corner cells contributes <0.02 per tap to any given pixel,
     // so dropping the full 3×3 (9 taps) removes ~55% of the shader cost
     // with no perceptible change to the foil texture.
@@ -547,7 +547,7 @@ fragment float4 fs6_foil(VSOut in [[stage_in]], constant Uniforms& u [[buffer(0)
 // Heights at p, p+(e,0), p+(0,e) in one pass. Hash, mouse field and wobble
 // are per-cell, so the three finite-difference taps share them and only the
 // Gaussian differs — ~3× cheaper than three separate 9-cell passes. Taps use
-// p's cell neighbourhood (e is 1/40 of a cell, so it's the same one almost
+// p's cell neighborhood (e is 1/40 of a cell, so it's the same one almost
 // everywhere).
 static float3 s7_spikeHeights(float2 p, float e, constant Uniforms& u) {
     float2 m = aspectCorrectedMouse(u.mouse, u.res);
@@ -867,7 +867,7 @@ fragment float4 fs10_lens(VSOut in [[stage_in]], constant Uniforms& u [[buffer(0
 }
 
 // ======================================================================
-// SHADER 11 — Colour drift (macOS Drift-style flow-field ribbons)
+// SHADER 11 — Color drift (macOS Drift-style flow-field ribbons)
 // ======================================================================
 // Nine layers of noise-warped ribbons, each with its own scale, drift speed
 // and palette phase. The mouse is a soft attractor that bends the flow
@@ -924,7 +924,7 @@ fragment float4 fs11_drift(VSOut in [[stage_in]], constant Uniforms& u [[buffer(
         // Gaussian cross-section for soft, filmy edges.
         float alpha = exp(-(d * d) / (thickness * thickness) * 2.2);
 
-        // Colour drifts slowly per-layer; noise breaks the banding.
+        // Color drifts slowly per-layer; noise breaks the banding.
         float colorT = fi * 0.11 + u.time * 0.025 + fbm(q * 0.8, nt) * 0.35;
         float3 c = s11_palette(colorT);
 
@@ -940,7 +940,7 @@ fragment float4 fs11_drift(VSOut in [[stage_in]], constant Uniforms& u [[buffer(
     col = col / (1.0 + col * 0.42);
     col = pow(col, float3(0.86));
 
-    // Subtle radial falloff so the centre pops.
+    // Subtle radial falloff so the center pops.
     col *= 1.0 - 0.28 * length(p) * 0.5;
 
     return float4(grain(col, in.position, u.res, nt), 1.0);
@@ -996,7 +996,7 @@ static float2 s12_rodWobble(float2 cellHash, float2 seedG, float time) {
 // r16Float accumulation texture (pass 1), which fs12_flowfield then maps
 // through the palette (pass 2). Each covered pixel pays for one capsule test
 // per rod that actually touches it, instead of every pixel testing all nine
-// neighbouring cells — about 1/20 of the fragment work at default settings.
+// neighboring cells — about 1/20 of the fragment work at default settings.
 //
 // Options consumed from uniform `opt`:
 //   opt.x = density bias     (0..1, default 0.40)  — higher = more dark
@@ -1231,7 +1231,7 @@ fragment float4 fs14_contour(VSOut in [[stage_in]], constant Uniforms& u [[buffe
 // Mathematical marbling (Jaffer & Lu): an ink drop of radius R at c pushes
 // every point outward to c + d·sqrt(1 + R²/|d|²). Drops land in bursts of
 // nine at one spot, alternating ink and clear water. Equal drops at one
-// centre just nest, so a whole burst unwinds in a single step (its total
+// center just nest, so a whole burst unwinds in a single step (its total
 // area) and its rings follow from r² alone — ten bursts, back to front,
 // compositing each one's ink, with no stored state.
 constant int   S15_BURSTS = 10;
@@ -1247,7 +1247,7 @@ static float3 s15_ink(float b, float k) {      // burst b, drop k (0 = first to 
          : c < 2.0 ? float3(0.20, 0.30, 0.62)               // indigo
                    : float3(0.74, 0.25, 0.15);              // bengara red
 }
-// Burst n (0 = newest): scene[n] = (centre, total area, drops landed),
+// Burst n (0 = newest): scene[n] = (center, total area, drops landed),
 // scene[16 + n] = (newest drop's growth, burst id).
 kernel void setup_fs15_marble(constant Uniforms& u [[buffer(0)]], device float4* scene [[buffer(1)]],
                               uint n [[thread_position_in_grid]]) {
@@ -1296,7 +1296,7 @@ fragment float4 fs15_marble(VSOut in [[stage_in]], constant Uniforms& u [[buffer
     }
 
     for (int n = 0; n < S15_BURSTS && rem > 0.01; n++) {
-        float4 B = scene[n];                                 // centre, total area, drops landed
+        float4 B = scene[n];                                 // center, total area, drops landed
         float2 c = B.xy;
         float A = B.z, landed = B.w;
         float grow = scene[16 + n].x, b = scene[16 + n].y;
@@ -1306,7 +1306,7 @@ fragment float4 fs15_marble(VSOut in [[stage_in]], constant Uniforms& u [[buffer
         float aa = pix * stretch;
         float inside = smoothstep(sqrt(A) + aa, sqrt(A) - aa, r);
         if (inside > 0.0) {
-            // Rings by area: the newest drop is the centre disc, older ones
+            // Rings by area: the newest drop is the center disc, older ones
             // nest outward, one drop's area each.
             float x = (r2 - grow * a0) / a0;
             float k = x < 0.0 ? landed - 1.0 : landed - 2.0 - floor(x);
@@ -1341,7 +1341,7 @@ fragment float4 fs15_marble(VSOut in [[stage_in]], constant Uniforms& u [[buffer
 // and a field-weighted temperature in one pass; the dome normal comes from
 // h = √(1 − 1/f), which is an exact hemisphere for a lone blob.
 // opt = (flow, wax amount, blob size, glow); col0 solvent, col1 wax, col2 glow.
-// scene[0] = (term count, clock), scene[1+k] = (centre, r², 1/stretch),
+// scene[0] = (term count, clock), scene[1+k] = (center, r², 1/stretch),
 // scene[33+k].x = temperature, scene[63] = (whole seconds, tag, fraction).
 constant int   S16_BLOBS = 14;                 // at full wax
 constant float S16_TAG   = 16.0625;
@@ -1511,8 +1511,8 @@ fragment float4 fs17_galaxy(VSOut in [[stage_in]], constant Uniforms& u [[buffer
 // SHADER 18 — Halftone tide
 // ======================================================================
 // Three rotated dot screens (R, G, B) over a rolling swell. Each pixel looks
-// at one cell per screen and evaluates the swell at that cell's centre, so
-// every dot is a clean disc and dots never need their neighbours.
+// at one cell per screen and evaluates the swell at that cell's center, so
+// every dot is a clean disc and dots never need their neighbors.
 static float s18_swell(float2 p, constant Uniforms& u, texture2d<float> nt, float shift) {
     float t = u.time;
     float v = 0.5 + 0.28 * sin(p.x * 1.7 + t * 0.5 + shift + 1.2 * sin(p.y * 1.3 - t * 0.29));
@@ -1548,7 +1548,7 @@ fragment float4 fs18_halftone(VSOut in [[stage_in]], constant Uniforms& u [[buff
 // SHADER 19 — Stained glass
 // ======================================================================
 // One 3×3 Voronoi search gives the nearest and second-nearest seeds; their
-// distance gap is the lead came. Colour, texture and light are per pane.
+// distance gap is the lead came. Color, texture and light are per pane.
 // sin(2πx) to within ~5%, without a transcendental — plenty for a wobble.
 static inline float2 s_psin(float2 x) { float2 s = fract(x) - 0.5; return -8.0 * s * (1.0 - 2.0 * abs(s)); }
 
@@ -1763,7 +1763,7 @@ fragment float2 fs22_seed(VSOut in [[stage_in]]) {
 }
 // One step per compute dispatch: a chain of dependent dispatches costs far
 // less than a chain of render passes (~40 µs of fixed overhead each on Apple
-// GPUs). The repeat sampler wraps the toroidal 3×3 neighbourhood in hardware.
+// GPUs). The repeat sampler wraps the toroidal 3×3 neighborhood in hardware.
 constexpr sampler s22_wrap(filter::nearest, address::repeat);
 kernel void ks22_step(constant Uniforms& u [[buffer(0)]],
                       texture2d<float> src [[texture(0)]],
@@ -1819,7 +1819,7 @@ fragment float4 fs22_turing(VSOut in [[stage_in]], constant Uniforms& u [[buffer
 // SHADER 23 — Rain on glass
 // ======================================================================
 // A misted pane in front of defocused street lights. Drops live one per grid
-// cell, so no pixel searches its neighbours: the grid itself scrolls down
+// cell, so no pixel searches its neighbors: the grid itself scrolls down
 // while each drop climbs its cell, so a drop clings, creeps, then lets go and
 // runs (the stick-slip trick from Martijn Steinrucken's "Heartfelt"). Every
 // drop is a small lens: it bends the lookup into the lights and sees them
@@ -2024,20 +2024,20 @@ fragment float4 fs23_rain(VSOut in [[stage_in]], constant Uniforms& u [[buffer(0
 // every tentacle is a distance to a travelling sine.
 // opt = (bloom, tempo, glow, snow); col0 water, col1 bell, col2 heart.
 // Jelly i lives at slot s = 4i (+4 from the seventh on, stepping over the snow):
-// scene[s] = (bounding circle xy, r²), [s+1] = (centre, axis),
-// [s+2] = (radius, squeeze, phase, lag), [s+3] = (bell colour × light, tentacle length).
+// scene[s] = (bounding circle xy, r²), [s+1] = (center, axis),
+// [s+2] = (radius, squeeze, phase, lag), [s+3] = (bell color × light, tentacle length).
 constant int   S24_MAX   = 8;
 constant int   S24_SNOW  = 24;              // (each snow layer's sideways drift, light shaft drift)
 constant int   S24_CLOCK = 25;              // the clock, as s_tick keeps it
 constant int   S24_FALL  = 26;              // (each snow layer's fall, second light shaft drift)
-constant int   S24_HEART = 36;              // scene[36 + i].xyz = jelly i's heart colour × light
+constant int   S24_HEART = 36;              // scene[36 + i].xyz = jelly i's heart color × light
 constant int   S24_TILES = 44;              // scene[44 + k][j] = bitmask of jellies reaching tile 4k + j
 constant float S24_TAG   = 24.0625;
 constant float S24_RANK[8] = { 3.0, 5.0, 1.0, 4.0, 2.0, 0.0, 6.0, 7.0 };    // the order the bloom slider brings them in
 constant float S24_RIM[7] = { 0.976, 0.784, 0.436, 0.0, -0.436, -0.784, -0.976 };   // where tentacles hang, across the rim
 
 static inline int s24_slot(int i) { return 4 * i + (i >= 6 ? 4 : 0); }
-// Turn a colour's hue about the grey axis (cs = cos and sin of the angle).
+// Turn a color's hue about the gray axis (cs = cos and sin of the angle).
 static inline float3 s24_hue(float3 v, float2 cs) {
     return v * cs.x + float3(v.z - v.y, v.x - v.z, v.y - v.x) * (cs.y * 0.57735) + dot(v, float3(1.0 / 3.0)) * (1.0 - cs.x);
 }
@@ -2084,7 +2084,7 @@ kernel void setup_fs24_jelly(constant Uniforms& u [[buffer(0)]], device float4* 
         // The bloom slider fades jellies in and out; glow is their light.
         float vis = saturate(mix(1.0, float(S24_MAX), u.opt.x) - S24_RANK[i]);
         float light = (0.6 + 0.8 * depth) * (1.0 + 2.5 * flash) * mix(0.4, 1.6, u.opt.z) * vis * vis * (3.0 - 2.0 * vis);
-        // Each wears the bell and heart colours, or their hue-turned siblings, or something between.
+        // Each wears the bell and heart colors, or their hue-turned siblings, or something between.
         float3 bell  = mix(u.col1.rgb, mix(saturate(s24_hue(u.col1.rgb, float2(0.673, 0.740))), float3(1.0), 0.14), h2);
         float3 heart = mix(u.col2.rgb, mix(saturate(s24_hue(u.col2.rgb, float2(-0.990, 0.141))), float3(1.0), 0.33), fract(h2 * 7.3));
 
@@ -2265,7 +2265,7 @@ constant float S25_TAG     = 25.0625;
 constant float S25_REACH   = 6.5;           // a lantern's glow ends this many half-widths out
 constant int   S25_N       = 18;
 constant int   S25_CLICKS  = 4;
-constant int   S25_ALL     = 22;            // scene[i] = (centre, 1 / half-width, glow × lit), scene[22 + i] = (sin lean, cos lean, glow, lit)
+constant int   S25_ALL     = 22;            // scene[i] = (center, 1 / half-width, glow × lit), scene[22 + i] = (sin lean, cos lean, glow, lit)
 constant int   S25_CLOCK   = 44;            // the clock, as s_tick keeps it
 constant int   S25_PAPER   = 45;            // scene[45..47].rgb = the paper's glow, its unlit depth, the flame through it
 constant int   S25_STATE   = 48;            // scene[48 + k] = (release x, height now, release time, seed), scene[52] = ring header
@@ -2292,7 +2292,7 @@ kernel void setup_fs25_lanterns(constant Uniforms& u [[buffer(0)]], device float
     float c = ck.x + ck.y, t = u.time, aspect = u.res.x / u.res.y;
     if (i == 0) {
         scene[S25_CLOCK] = float4(ck.x, S25_TAG, ck.y, 0.0);
-        // The paper's colours, worked out once here: in the fragment they would be hoisted
+        // The paper's colors, worked out once here: in the fragment they would be hoisted
         // out of the lantern loop and paid for by every pixel, lantern or not.
         float3 paper = u.col2.rgb;
         scene[S25_PAPER]     = float4(mix(paper, paper * paper, 0.5), 0.0);
@@ -2462,7 +2462,7 @@ fragment float4 fs25_lanterns(VSOut in [[stage_in]], constant Uniforms& u [[buff
 // ======================================================================
 // SHADER 26 — Moonlit sea
 // ======================================================================
-// A fixed eye a metre above open water, looking out to a low moon. The sea is
+// A fixed eye a meter above open water, looking out to a low moon. The sea is
 // fourteen directional swells summed in closed form with an analytic slope.
 // Each swell fades out once it shrinks below a pixel, and the slope variance
 // it takes with it widens the moon's highlight, so the glints near the eye
@@ -2471,7 +2471,7 @@ fragment float4 fs25_lanterns(VSOut in [[stage_in]], constant Uniforms& u [[buff
 // table. A click is a fish jumping: setup_fs26_sea casts the click onto the
 // water and keeps its time, so the rings spread for fourteen seconds.
 // opt = (swell, moon size, clouds, stars); col0 night sky, col1 moonlight,
-// col2 halo. Every colour below is its default times (well / default well).
+// col2 halo. Every color below is its default times (well / default well).
 constant float S26_HZ  = 0.22;      // horizon, in p.y
 constant float S26_F   = 1.6;       // focal length
 constant float S26_EYE = 1.0;       // eye height above the water
@@ -2804,7 +2804,7 @@ fragment float4 fs27_zen(VSOut in [[stage_in]], constant Uniforms& u [[buffer(0)
                 float fresh = (1.0 - smoothstep(2.0, heal, age))                // heals
                             * saturate((float(S27_PATH - 1 - k) + l) / 5.0);    // the ring's tail, smooth along the path
                 // Each pass replaces what it covers with its own half-healed furrows,
-                // so overlapping neighbours at a joint don't double up.
+                // so overlapping neighbors at a joint don't double up.
                 float ph = TAU * dist / S27_S;
                 h = mix(h, mix(h0, cos(ph), fresh), cover);
                 g = mix(g, mix(g0, -sin(ph) * (TAU / S27_S) * dv / dist, fresh), cover);

@@ -35,7 +35,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     private var simBudget = 0.0           // fractional simulation steps carried over
     private var turingStep: MTLComputePipelineState!
     // Optional per-shader `setup_<fragment>` kernel: computes per-frame values
-    // (blob centres, ink drops…) once into `scene` instead of once per pixel.
+    // (blob centers, ink drops…) once into `scene` instead of once per pixel.
     private var setupKernels: [MTLComputePipelineState?] = []
     private lazy var scene = device.makeBuffer(length: 64 * MemoryLayout<SIMD4<Float>>.stride, options: .storageModePrivate)!
 
@@ -282,14 +282,14 @@ final class Renderer: NSObject, MTKViewDelegate {
         cb.commit()
     }
 
-    // One frame into `rpd`'s colour attachment. Split from draw(in:) so
+    // One frame into `rpd`'s color attachment. Split from draw(in:) so
     // Bench.swift can drive the exact same work offscreen.
     func encodeFrame(_ cb: MTLCommandBuffer, into rpd: MTLRenderPassDescriptor, size drawableSize: CGSize, now: CFTimeInterval) {
         let dt = Float(max(0, min(0.1, now - lastTime)))
         lastTime = now
 
         // Smooth mouse toward target with a lerp equivalent to the HTML prototype.
-        // Normalise per-frame rate so animation speed is independent of refresh rate.
+        // Normalize per-frame rate so animation speed is independent of refresh rate.
         let alpha = Float(1.0 - pow(1.0 - 0.12, Double(dt * 60.0)))
         let prev = mouse
         mouse += (mouseTarget - mouse) * alpha

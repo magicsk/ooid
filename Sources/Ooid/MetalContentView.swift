@@ -4,7 +4,7 @@ import simd
 
 // Root content view: hosts the MTKView and receives mouse/keyboard input.
 // Subclassing MTKView keeps input tight and lets us opt out of the view's
-// automatic resume/pause behaviour precisely when we want.
+// automatic resume/pause behavior precisely when we want.
 final class MetalContentView: MTKView {
 
     let renderer: Renderer
@@ -42,7 +42,7 @@ final class MetalContentView: MTKView {
     private var isScreensaverMode = false
 
     // Screensaver auto-pilot: kicks in immediately on entering screensaver
-    // mode (classic-screensaver behaviour — the program drives the view,
+    // mode (classic-screensaver behavior — the program drives the view,
     // not the user). Clicks, keys, and any real mouse movement after a
     // short grace period exit.
     private var lastRealMouseAt: CFTimeInterval = CACurrentMediaTime()
@@ -59,7 +59,7 @@ final class MetalContentView: MTKView {
     // no longer becomes key on its own, so AppKit stops delivering mouseMoved
     // events to it. We cover both cases:
     //   * position:  a light timer polls NSEvent.mouseLocation each tick and
-    //                converts screen coords to view-normalised coords;
+    //                converts screen coords to view-normalized coords;
     //   * clicks:    a local + global NSEvent monitor catches left-clicks
     //                whether or not our app is currently active.
     private var wallpaperPollTimer: Timer?
@@ -250,9 +250,19 @@ final class MetalContentView: MTKView {
     override var acceptsFirstResponder: Bool { true }
     override func becomeFirstResponder() -> Bool { true }
 
+    // ⌘-keys reach the menus before keyDown; while the screensaver is up
+    // they end it like any other key instead of hiding or closing Ooid.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard isScreensaverMode else { return super.performKeyEquivalent(with: event) }
+        onRequestScreensaverExit?()
+        return true
+    }
+
     override func keyDown(with event: NSEvent) {
         // Classic screensaver: any key press exits.
         if isScreensaverMode { onRequestScreensaverExit?(); return }
+        // ⌘-keys belong to the menus; ⌘S mustn't start the screensaver.
+        if event.modifierFlags.contains(.command) { super.keyDown(with: event); return }
 
         guard let chars = event.charactersIgnoringModifiers else { super.keyDown(with: event); return }
         switch event.keyCode {
@@ -302,7 +312,7 @@ final class MetalContentView: MTKView {
         if on { startWallpaperInput() } else { stopWallpaperInput() }
     }
 
-    // Screensaver mode: classic behaviour — the program drives the shader
+    // Screensaver mode: classic behavior — the program drives the shader
     // from the first frame, cursor is hidden, and any real input exits.
     func setScreensaverMode(_ on: Bool) {
         isScreensaverMode = on
@@ -352,7 +362,7 @@ final class MetalContentView: MTKView {
     // Sum of three sines per axis with incommensurate frequencies — no repeat
     // for any reasonable runtime, and naturally slow curves. Output is clamped
     // to 0.08–0.92 so we never hug the very edge (where most shaders lose
-    // their interesting behaviour behind the vignette).
+    // their interesting behavior behind the vignette).
     private func autoPilotPosition(at t: CFTimeInterval) -> SIMD2<Float> {
         let td = t
         let x = 0.5
@@ -408,14 +418,14 @@ final class MetalContentView: MTKView {
     }
 
     private func pollWallpaperMouse() {
-        guard let pos = currentMouseNormalised() else { return }
+        guard let pos = currentMouseNormalized() else { return }
         renderer.updateMouseNormalized(pos)
         noteInteraction()
     }
 
     private func handleWallpaperClick(_ event: NSEvent) {
         guard event.type == .leftMouseDown || event.type == .leftMouseDragged else { return }
-        guard let pos = currentMouseNormalised() else { return }
+        guard let pos = currentMouseNormalized() else { return }
         if event.type == .leftMouseDown {
             renderer.impulseClick(at: pos)
         } else {
@@ -424,7 +434,7 @@ final class MetalContentView: MTKView {
         noteInteraction()
     }
 
-    private func currentMouseNormalised() -> SIMD2<Float>? {
+    private func currentMouseNormalized() -> SIMD2<Float>? {
         guard let w = window, bounds.width > 0, bounds.height > 0 else { return nil }
         let screenLoc = NSEvent.mouseLocation          // screen coords, bottom-left origin
         let winLoc    = w.convertPoint(fromScreen: screenLoc)

@@ -41,8 +41,8 @@ lifts off, a supernova goes off.
 - **Interactive.** In each scene your cursor plays a part: a magnet, a heat source, a breeze, a rake.
 - **Window, wallpaper or screensaver.** Watch it in a window or full screen, put it
   behind your desktop icons as a live wallpaper, or let it take over when you step away.
-- **Works as your screensaver.** It starts from a hot corner or after an idle timeout,
-  and the timeout waits while a video or presentation is keeping the display awake.
+- **Works as your screensaver.** It starts from a hot corner or when you've been idle a
+  while, and the idle timer waits while a video or presentation keeps the display awake.
   Want the macOS screensaver back for a while? Switch to it for good, for 1 to 8 hours,
   or on a daily schedule, such as every night from 22:00 to 07:00.
 - **Ooid Black included.** A plain black macOS screensaver that uses no GPU, for the
@@ -151,33 +151,35 @@ Press <kbd>S</kbd> or click **Screensaver** to start it now. Ooid fills the scre
 the cursor and plays the scene by itself, with an invisible cursor that drifts and
 clicks now and then. Any key, click or mouse movement ends it.
 
-To have it start on its own, open **Settings** (<kbd>⌘</kbd> <kbd>,</kbd>), turn on
-**Start screensaver automatically when idle** and pick a timeout from 1 to 30 minutes.
-The timeout waits while a video or a presentation is keeping your display awake. You
-can also set a hot corner that starts it right away.
+To have it start on its own, open **Settings** (<kbd>⌘</kbd> <kbd>,</kbd>) and pick how
+long **Start when idle** waits, from 1 to 30 minutes. The idle timer waits while a video
+or a presentation is keeping your display awake. You can also set a **Hot corner** that
+starts it right away.
 
-**Ooid or the macOS screensaver?** The **Screensaver** submenu, in the Ooid menu and
+**Ooid or the macOS screensaver?** The **Screensaver** submenu, in the View menu and
 in the menu bar icon, chooses which one the idle timer and hot corner start: **Ooid**,
-**macOS**, or **On Schedule**. You can also swap to the other one for 1, 2, 4 or 8
-hours, and it switches back by itself. The checkmark shows which one would start right
-now, and until when.
+**macOS**, or **On a Schedule**. Settings has the same choice. You can also swap to the
+other one for 1, 2, 4 or 8 hours, and it switches back by itself. While a schedule or a
+swap is in charge, the top of the submenu says which one would start now, and until when.
 
 macOS has its own **Start Screen Saver when inactive** timer in **System Settings → Lock
 Screen**, and it starts the macOS screensaver by itself, whichever one Ooid would pick.
 Ooid's screensaver doesn't lock your Mac. The macOS one asks for your password according
 to **Require password after screen saver begins or display is turned off**, on the same
 page. To see Ooid's first and have the macOS one take over later, set the macOS timer
-longer than Ooid's timeout.
+longer than Ooid's **Start when idle** delay.
 
-**On a schedule**, the macOS screensaver runs every day between two times you pick in
-Settings (22:00 to 07:00 to begin with), and Ooid's runs the rest of the day. If Ooid's
-screensaver is on when the macOS time starts, it hands over to the macOS one.
+**On a Schedule**, the idle timer and hot corner start the macOS screensaver between two
+times each day, 22:00 to 07:00 to begin with, and Ooid's the rest of the day. To change
+the times, choose **Edit Schedule…** in the Screensaver submenu, or set **Switch to macOS
+at** and **Switch back to Ooid at** in Settings. If Ooid's screensaver is on when the
+macOS time starts, it hands over to the macOS one.
 
 ### Ooid Black
 
 Ooid comes with **Ooid Black**, a macOS screensaver that shows a black screen and does
 nothing else, so it uses no GPU. Pair it with the schedule to keep the screen dark
-overnight. In Settings, click **Install Ooid Black…**. Ooid adds it to your screen
+overnight. In Settings, click **Install…** next to Ooid Black. Ooid adds it to your screen
 savers and opens System Settings, where you pick Ooid Black (under Other) in
 **Wallpaper → Screen Saver…** (on macOS 15 and earlier, in **Screen Saver**). Because
 it's a real macOS screensaver, "Require password after screen saver begins or display is
@@ -199,24 +201,27 @@ Your changes are saved per scene and kept across launches.
 
 ### Settings
 
-Open it with <kbd>⌘</kbd> <kbd>,</kbd>, from the Ooid menu, or from the
-**Screensaver & menu bar…** link at the bottom of the Tune panel.
+Open it with <kbd>⌘</kbd> <kbd>,</kbd>, from the Ooid menu or the menu bar icon, or with
+the **Settings…** link at the bottom of the Tune panel.
 
-<img src="docs/images/settings.webp" width="500" alt="The Settings window: screensaver timeout and hot corner, the Ooid / macOS / On a schedule choice with the macOS hours, Install Ooid Black, open at login, menu bar, frame rate, resolution and idle frame rate options">
+<img src="docs/images/settings.webp" width="500" alt="The Settings window in four groups: Screensaver (start when idle, hot corner), Ooid or macOS (the screensaver choice, the two schedule times, Install Ooid Black), Rendering (frame rate, resolution, 15 fps when idle) and General (open at login, show in menu bar)">
 
-- **Screensaver:** start automatically when idle, the timeout, and a hot corner.
-- **Use:** Ooid, macOS, or On a schedule with the times the macOS screensaver runs.
-- **Install Ooid Black…:** see [Ooid Black](#ooid-black).
-- **Open at login:** Ooid starts with no window when you log in, ready to run the
-  screensaver. Open it from the menu bar icon, or from the Dock without one.
-- **Show in menu bar:** adds the menu bar icon. Closing the window then hides Ooid
-  from the Dock instead of quitting.
-- **Frame rate:** 30 (the default), 60 or 120 fps.
-- **Resolution:** Battery saver, Balanced, High (the default) or Display (native).
-  Higher looks sharper and uses more GPU. <kbd>-</kbd> and <kbd>=</kbd> step through
-  them while Ooid is in front.
-- **Reduce to 15 fps when idle:** saves GPU while you're not interacting. Turn it off
-  for perfectly steady motion.
+- **Screensaver:** **Start when idle** (Never, or after 1, 2, 5, 10, 15, 20 or 30 minutes) and
+  **Hot corner**.
+- **Ooid or macOS:** which screensaver to use (Ooid, macOS or On a Schedule), the times
+  the schedule switches at, and **Install…** for [Ooid Black](#ooid-black).
+- **Rendering:**
+  - **Frame rate:** 30 (the default), 60 or 120 fps.
+  - **Resolution:** Battery saver, Balanced, High (the default) or Display (native).
+    Higher looks sharper and uses more GPU. <kbd>-</kbd> and <kbd>=</kbd> step through
+    them while Ooid is in front.
+  - **Reduce to 15 fps when idle:** saves GPU while you're not interacting. Turn it off
+    for perfectly steady motion.
+- **General:**
+  - **Open at login:** Ooid starts with no window when you log in, ready to run the
+    screensaver. Open it from the menu bar icon, or from the Dock without one.
+  - **Show in menu bar:** adds the menu bar icon. Closing the window then hides Ooid
+    from the Dock instead of quitting.
 
 ## Keyboard and mouse
 
@@ -230,7 +235,7 @@ Open it with <kbd>⌘</kbd> <kbd>,</kbd>, from the Ooid menu, or from the
 | <kbd>S</kbd> | Start the screensaver |
 | <kbd>-</kbd> <kbd>=</kbd> | Lower / raise the resolution |
 | <kbd>F</kbd> | Full screen |
-| <kbd>Esc</kbd> | Leave wallpaper mode, otherwise toggle full screen |
+| <kbd>Esc</kbd> | Leave wallpaper mode |
 | <kbd>⌘</kbd> <kbd>,</kbd> | Settings |
 | <kbd>Q</kbd> | Quit |
 

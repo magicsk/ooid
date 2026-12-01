@@ -199,7 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if choice < 2 { useSystemSaver = choice == 1 }
         saverScheduleEnabled = choice == 2
         saverSwapUntil = nil
-        settingsController.showSaverChoice(choice)
+        settingsController.model.saverChoice = choice
     }
     private static let swapHours = [1, 2, 4, 8]
     private static let systemSaverEngine = URL(fileURLWithPath: "/System/Library/CoreServices/ScreenSaverEngine.app")
@@ -225,6 +225,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let event = NSAppleEventManager.shared().currentAppleEvent
         let launchedAtLogin = event?.eventID == kAEOpenApplication
             && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        // Ooid's windows aren't documents; keep tab items out of View and Window.
+        NSWindow.allowsAutomaticWindowTabbing = false
 
         // Prefer the default system GPU — on Apple silicon this is the unified integrated GPU
         // which has near-zero copy cost for uniforms. On discrete Macs it's the best available.
@@ -318,11 +320,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
 
         // Settings callbacks.
-        settingsController.onAutoScreensaverToggled = { [weak self] enabled in
-            self?.autoScreensaverEnabled = enabled
-        }
-        settingsController.onTimeoutMinutesChanged = { [weak self] minutes in
-            self?.autoScreensaverMinutes = minutes
+        settingsController.onIdleMinutesChanged = { [weak self] minutes in
+            // Never keeps the last delay, so an off-list one stays in the popup.
+            self?.autoScreensaverEnabled = minutes > 0
+            if minutes > 0 { self?.autoScreensaverMinutes = Double(minutes) }
         }
         settingsController.onShowInMenuBarToggled = { [weak self] enabled in
             self?.setShowInMenuBar(enabled)
@@ -345,7 +346,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.resolution = i
             self.metalView.setResolution(i)
         }
-        metalView.onResolutionStepped = { [weak self] i in self?.resolution = i }
+        metalView.onResolutionStepped = { [weak self] i in
+            self?.resolution = i
+            self?.settingsController.model.resolution = i
+        }
         settingsController.onIdleThrottleToggled = { [weak self] enabled in
             guard let self = self else { return }
             self.idleThrottleEnabled = enabled
@@ -489,7 +493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func enterScreensaverMode() {
-        // Normal-screensaver behaviour: keep the currently chosen shader,
+        // Normal-screensaver behavior: keep the currently chosen shader,
         // hide the cursor, and let the MetalContentView's auto-pilot drive
         // the "mouse" from the first frame.
         snapshotWindowState()
@@ -685,16 +689,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // ---------------- Settings window ----------------
     private func openSettings() {
-        settingsController.show(
-            autoEnabled: autoScreensaverEnabled,
-            minutes: autoScreensaverMinutes,
-            showInMenuBar: showInMenuBar,
-            hotCorner: hotCorner.rawValue,
-            frameRate: maxFrameRate,
-            idleThrottle: idleThrottleEnabled,
-            resolution: resolution,
-            saverChoice: saverChoice,
-            schedule: saverSchedule)
+        let m = settingsController.model
+        m.savedIdleMinutes = Int(autoScreensaverMinutes.rounded())
+        m.idleMinutes = autoScreensaverEnabled ? m.savedIdleMinutes : 0
+        m.hotCorner = hotCorner.rawValue
+        m.saverChoice = saverChoice
+        m.schedule = saverSchedule
+        m.frameRate = maxFrameRate
+        m.resolution = resolution
+        m.idleThrottle = idleThrottleEnabled
+        m.showInMenuBar = showInMenuBar
+        settingsController.show()
     }
     @objc private func openSettingsAction(_ sender: Any?) { openSettings() }
     @objc private func checkForUpdatesAction(_ sender: Any?) { updater?.checkForUpdates(sender) }
@@ -726,7 +731,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let menu = NSMenu()
         menu.addItem(itemTitle: "Start Screensaver", selector: #selector(menuStartScreensaver(_:)))
-        menu.addItem(itemTitle: "Toggle Wallpaper Mode", selector: #selector(menuToggleWallpaper(_:)))
+        menu.addItem(itemTitle: "Wallpaper Mode", selector: #selector(menuToggleWallpaper(_:)))
         menu.addItem(makeSaverChoiceItem())
         menu.addItem(.separator())
         menu.addItem(itemTitle: "Show Window", selector: #selector(menuShowWindow(_:)))
@@ -752,7 +757,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // Template icon for the menu bar — three ellipses rotated 60° apart
     // form an interlocking knot reminiscent of the app icon silhouette.
     // Uses lockFocus (not the draw-on-demand closure form) so the resulting
-    // bitmap rep has real alpha pixels that honour `isTemplate = true`.
+    // bitmap rep has real alpha pixels that honor `isTemplate = true`.
     // Template mode lets macOS tint it for light/dark menu bars.
     private func makeOoidMenuBarIcon() -> NSImage {
         let size = NSSize(width: 18, height: 18)
@@ -780,20 +785,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return img
     }
 
-    // "Screensaver" submenu: pick Ooid or macOS for good, follow the
-    // schedule, or swap to the other one for a few hours. Titles and
-    // checkmarks are filled in by validateMenuItem each time the menu opens.
+    // "Screensaver" submenu: a line saying which one starts now when that's
+    // timed, then the lasting choice (Ooid, macOS or on a schedule), a way to
+    // the schedule's times, and swaps to the other one for a few hours.
+    // menuNeedsUpdate fills in titles and checkmarks each time it opens.
+    private static let saverNowTag = -1
     private func makeSaverChoiceItem() -> NSMenuItem {
         let menu = NSMenu()
+        menu.delegate = self
+        menu.addItem(withTitle: "", action: nil, keyEquivalent: "").tag = Self.saverNowTag
+        let nowSeparator = NSMenuItem.separator()
+        nowSeparator.tag = Self.saverNowTag
+        menu.addItem(nowSeparator)
         menu.addItem(itemTitle: "Ooid", selector: #selector(saverChoiceAction(_:))).tag = 0
         menu.addItem(itemTitle: "macOS", selector: #selector(saverChoiceAction(_:))).tag = 1
-        menu.addItem(.separator())
-        menu.addItem(itemTitle: "On Schedule", selector: #selector(saverChoiceAction(_:))).tag = 2
+        menu.addItem(itemTitle: "On a Schedule", selector: #selector(saverChoiceAction(_:))).tag = 2
+        menu.addItem(itemTitle: "Edit Schedule…", selector: #selector(openSettingsAction(_:)))
         menu.addItem(.separator())
         for h in Self.swapHours {
             menu.addItem(itemTitle: "", selector: #selector(swapSaverAction(_:))).tag = h
         }
-        for i in menu.items { i.target = self }
+        for i in menu.items where i.action != nil { i.target = self }
         let item = NSMenuItem(title: "Screensaver", action: nil, keyEquivalent: "")
         item.submenu = menu
         return item
@@ -806,7 +818,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func menuStartScreensaver(_ sender: Any?) {
         bringWindowToFrontIfHidden()
-        if mode == .normal { enterScreensaverMode() }
+        if mode != .screensaver { toggleScreensaverMode() }  // from wallpaper mode too, like S
     }
     @objc private func menuToggleWallpaper(_ sender: Any?) {
         bringWindowToFrontIfHidden()
@@ -856,56 +868,81 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.terminate(nil)
     }
 
+    // The standard app, View and Window menus. Items without a target go
+    // to the key window or NSApp.
     private func installMenu() {
-        let main = NSMenu()
-        let appMenuItem = NSMenuItem()
-        main.addItem(appMenuItem)
-        let appMenu = NSMenu()
-        appMenu.addItem(NSMenuItem(title: "About Ooid",
-                                   action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
-                                   keyEquivalent: ""))
-        if updater != nil {
-            appMenu.addItem(itemTitle: "Check for Updates…", selector: #selector(checkForUpdatesAction(_:))).target = self
+        func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+            let menu = NSMenu(title: title)
+            items.forEach(menu.addItem)
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.submenu = menu
+            return item
         }
-        appMenu.addItem(.separator())
-        let settingsItem = NSMenuItem(title: "Settings…",
-                                      action: #selector(openSettingsAction(_:)),
-                                      keyEquivalent: ",")
-        settingsItem.target = self
-        appMenu.addItem(settingsItem)
-        appMenu.addItem(makeSaverChoiceItem())
-        appMenu.addItem(.separator())
-        appMenu.addItem(NSMenuItem(title: "Toggle Full Screen",
-                                   action: #selector(NSWindow.toggleFullScreen(_:)),
-                                   keyEquivalent: "f"))
-        appMenu.addItem(.separator())
-        appMenu.addItem(NSMenuItem(title: "Quit",
-                                   action: #selector(NSApplication.terminate(_:)),
-                                   keyEquivalent: "q"))
-        appMenuItem.submenu = appMenu
+        func item(_ title: String, _ action: Selector, _ key: String = "",
+                  _ modifiers: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) -> NSMenuItem {
+            let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            i.keyEquivalentModifierMask = modifiers
+            i.target = target
+            return i
+        }
+        let appItems = [item("About Ooid", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))]
+            + (updater != nil ? [item("Check for Updates…", #selector(checkForUpdatesAction(_:)), target: self)] : [])
+            + [.separator(),
+               item("Settings…", #selector(openSettingsAction(_:)), ",", target: self),
+               .separator(),
+               item("Hide Ooid", #selector(NSApplication.hide(_:)), "h"),
+               item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+               item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
+               .separator(),
+               item("Quit Ooid", #selector(NSApplication.terminate(_:)), "q")]
+        // AppKit retitles the full screen item to Enter or Exit Full Screen.
+        let viewItems = [item("Start Screensaver", #selector(menuStartScreensaver(_:)), target: self),
+                         item("Wallpaper Mode", #selector(menuToggleWallpaper(_:)), target: self),
+                         makeSaverChoiceItem(),
+                         .separator(),
+                         item("Toggle Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f")]
+        let windowMenu = submenu("Window", [item("Close", #selector(NSWindow.performClose(_:)), "w"),
+                                            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+                                            item("Zoom", #selector(NSWindow.performZoom(_:))),
+                                            .separator(),
+                                            item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))])
+        let main = NSMenu()
+        main.addItem(submenu("Ooid", appItems))
+        main.addItem(submenu("View", viewItems))
+        main.addItem(windowMenu)
         NSApp.mainMenu = main
+        NSApp.windowsMenu = windowMenu.submenu
     }
 }
 
-extension AppDelegate: NSMenuItemValidation {
+extension AppDelegate: NSMenuItemValidation, NSMenuDelegate {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        switch item.action {
-        case #selector(saverChoiceAction(_:)) where item.tag == 2:
-            item.state = saverScheduleEnabled ? .on : .off
-            item.title = "On Schedule (\(saverSchedule.summary))"
-        case #selector(saverChoiceAction(_:)):
-            // Ooid or macOS: checked when it's the one that starts right now,
-            // with the time that next changes.
-            let current = (systemSaverActive ? 1 : 0) == item.tag
-            let until = nextSaverChange().map { " until " + $0.formatted(date: .omitted, time: .shortened) } ?? ""
-            item.state = current ? .on : .off
-            item.title = (item.tag == 1 ? "macOS" : "Ooid") + (current ? until : "")
-        case #selector(swapSaverAction(_:)):
-            let other = plannedSystemSaver(at: Date()) ? "Ooid" : "macOS"
-            item.title = "\(other) for \(item.tag) Hour\(item.tag == 1 ? "" : "s")"
-        default: break
-        }
+        if item.action == #selector(menuToggleWallpaper(_:)) { item.state = mode == .wallpaper ? .on : .off }
         return true
+    }
+
+    // The Screensaver submenu, refreshed each time it opens.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let change = nextSaverChange()
+        for item in menu.items {
+            switch item.action {
+            case #selector(saverChoiceAction(_:)):
+                item.state = saverChoice == item.tag ? .on : .off
+                if item.tag == 2 { item.title = "On a Schedule (\(saverSchedule.summary))" }
+            case #selector(swapSaverAction(_:)):
+                let other = plannedSystemSaver(at: Date()) ? "Ooid" : "macOS"
+                item.title = "\(other) for \(item.tag) Hour\(item.tag == 1 ? "" : "s")"
+            default:
+                // "Now: Ooid until 22:00", shown while a schedule or swap
+                // decides which one starts.
+                guard item.tag == Self.saverNowTag else { break }
+                item.isHidden = change == nil
+                if let change, !item.isSeparatorItem {
+                    item.title = "Now: \(systemSaverActive ? "macOS" : "Ooid") until "
+                        + change.formatted(date: .omitted, time: .shortened)
+                }
+            }
+        }
     }
 }
 

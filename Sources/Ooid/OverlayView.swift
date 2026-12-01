@@ -1,7 +1,7 @@
 import AppKit
 
 // AppKit overlay drawn above the Metal layer. Corresponds to the HTML chrome:
-// top brand + meta readout, centred stage title, bottom nav + cursor hint,
+// top brand + meta readout, centered stage title, bottom nav + cursor hint,
 // corner crosshairs. (Film grain is drawn in Shaders.metal.)
 final class OverlayView: NSView {
 
@@ -104,7 +104,7 @@ final class OverlayView: NSView {
         metaStack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(metaStack)
 
-        // Stage (centre-left)
+        // Stage (center-left)
         stageNum.font = Self.monoFont(size: 11, weight: .regular)
         stageNum.textColor = Self.fgFaint
         applyTrackedStyle(stageNum, tracking: 0.2)
@@ -782,7 +782,7 @@ final class OptionsPanel: NSView {
     private let mouseToggle = NSButton(checkboxWithTitle: "MOUSE EFFECTS", target: nil, action: nil)
     private let settingsLinkButton = NSButton(title: "⚙  SETTINGS…", target: nil, action: nil)
 
-    // Colour section (only shown when the current shader has a palette).
+    // Color section (only shown when the current shader has a palette).
     private let colorSection = NSStackView()
     private let colorTitle = NSTextField(labelWithString: "")
     private let presetPopup = NSPopUpButton(title: "", target: nil, action: nil)
@@ -826,14 +826,14 @@ final class OptionsPanel: NSView {
         settingsLinkButton.isBordered = false
         settingsLinkButton.target = self
         settingsLinkButton.action = #selector(settingsLinkClicked(_:))
-        settingsLinkButton.attributedTitle = NSAttributedString(string: "⚙  SCREENSAVER & MENU BAR…", attributes: [
+        settingsLinkButton.attributedTitle = NSAttributedString(string: "⚙  SETTINGS…", attributes: [
             .font: OverlayView.monoFont(size: 10.5, weight: .regular),
             .foregroundColor: OverlayView.fgDim,
             .kern: 0.14 * 10.5,
             .underlineStyle: NSUnderlineStyle.single.rawValue,
         ])
 
-        // ---- Colour section ----
+        // ---- Color section ----
         colorTitle.attributedStringValue = NSAttributedString(string: "COLOR", attributes: [
             .font: OverlayView.monoFont(size: 11, weight: .medium),
             .foregroundColor: OverlayView.fg,
@@ -924,13 +924,13 @@ final class OptionsPanel: NSView {
         colorSection.isHidden = presets.isEmpty
     }
 
-    // Sync the colour wells with the shader's current palette. Called by
+    // Sync the color wells with the shader's current palette. Called by
     // AppDelegate whenever the active shader changes.
     func syncColors(_ cs: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)) {
         shadowWell.color = colorFromSIMD(cs.0)
         midWell.color    = colorFromSIMD(cs.1)
         hotWell.color    = colorFromSIMD(cs.2)
-        // If the current colours match a preset, highlight it.
+        // If the current colors match a preset, highlight it.
         if let i = colorPresets.firstIndex(where: {
             simdMatches($0.shadow, cs.0) && simdMatches($0.mid, cs.1) && simdMatches($0.hot, cs.2)
         }) {
@@ -981,7 +981,7 @@ final class OptionsPanel: NSView {
     @objc private func colorWellChanged(_ sender: NSColorWell) {
         let v = simdFromColor(sender.color)
         onColorChanged?(sender.tag, v)
-        // Selecting a custom colour drops us into "Custom" in the popup.
+        // Selecting a custom color drops us into "Custom" in the popup.
         presetPopup.selectItem(at: presetPopup.numberOfItems - 1)
     }
 
